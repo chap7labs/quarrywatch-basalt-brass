@@ -33,7 +33,7 @@ function glyph(ctx, u, cx, cy) {
 }
 
 function renderTop(ctx, s, muted, drawer, reg) {
-  const rem = Math.max(0, s.stats.enemiesTotal - s.stats.enemiesDefeated);
+  const cleared = s.stats.enemiesDefeated ?? 0, total = s.stats.enemiesTotal ?? 0;
   const tc = s.tremorCountdown ?? 1, crk = s.crackingTiles?.size ?? 0;
   panel(ctx, 16, 12, 292, 40, BG, '#5a4a2c');
   txt(ctx, `MAP ${s.map.index}/${CAMPAIGN_MAPS.length} · ${s.map.name.toUpperCase()}`, 26, 25, `800 12.5px ${F}`, '#eab308');
@@ -42,7 +42,7 @@ function renderTop(ctx, s, muted, drawer, reg) {
   const trTxt = crk > 0 ? `TREMOR IN ${tc} TURN${tc === 1 ? '' : 'S'} · ${crk} LEDGE${crk === 1 ? '' : 'S'} CRACKING` : `TREMOR IN ${tc} TURN${tc === 1 ? '' : 'S'} · GROUND STABLE`;
   txt(ctx, trTxt, 479, 32, `800 12px ${F}`, '#fef08a', 'center');
   panel(ctx, 650, 12, 294, 40, BG, '#d4a84f', 6, 1.8);
-  txt(ctx, `DEFEAT ${rem}/${s.stats.enemiesTotal} FOES · TURN ${s.turn}`, 797, 32, `800 14.5px ${F}`, '#f8fafc', 'center');
+  txt(ctx, `${cleared}/${total} FOES CLEARED · TURN ${s.turn}`, 797, 32, `800 14px ${F}`, '#f8fafc', 'center');
   [[drawer ? 'CLOSE MAPS' : 'MAPS (8)', 'toggleMapMenu', 954, 94, drawer], ['[R] RESTART', 'restart', 1056, 106, 0], [muted ? '[M] MUTED' : '[M] SOUND', 'mute', 1170, 94, muted]].forEach(([l, a, x, w, on]) => {
     panel(ctx, x, 12, w, 40, on ? 'rgba(56,189,248,0.24)' : BG, on ? '#38bdf8' : '#3b4252');
     txt(ctx, l, x + w * 0.5, 32, `700 11px ${F}`, on ? '#e0f2fe' : '#cbd5e1', 'center');
@@ -81,10 +81,13 @@ function renderBottom(ctx, s, reg) {
   u.abilities.forEach((id, i) => {
     const ab = ABILITIES[id]; if (!ab) return;
     const x = 320 + i * 294, y = 634, sel = s.selectedAbilityId === id;
+    const dmg = ab.kind === 'attack' ? (ab.damage ?? ((ab.power ?? 0) + (ab.aoeRadius > 0 ? Math.floor((u.attack ?? 0) * 0.5) : (u.attack ?? 0)))) : 0;
+    const dmgTag = dmg > 0 ? `DMG ${dmg}${id === 'winch_hook' ? ' (+8 KEG)' : ''} · ` : '';
+    const rngTag = ab.aoeRadius > 0 ? `RNG ${ab.range} · 3x3` : ab.range === 0 ? 'SELF · AURA' : `RNG ${ab.range}`;
     panel(ctx, x, y, 286, 62, sel ? 'rgba(212,168,79,0.22)' : BG, sel ? '#eab308' : '#3b4252', 6, sel ? 2 : 1.2);
-    txt(ctx, `[${i + 1}]`, x + 12, y + 20, `800 12px ${M}`, sel ? '#fde047' : '#94a3b8');
-    txt(ctx, ab.name.toUpperCase(), x + 42, y + 20, `800 14px ${F}`, '#f8fafc');
-    txt(ctx, ab.aoeRadius > 0 ? `RNG ${ab.range} · 3x3` : ab.range === 0 ? 'SELF · AURA' : `RNG ${ab.range}`, x + 274, y + 20, `700 11px ${M}`, '#fbbf24', 'right');
+    txt(ctx, `[${i + 1}]`, x + 10, y + 20, `800 12px ${M}`, sel ? '#fde047' : '#94a3b8');
+    txt(ctx, ab.name.toUpperCase(), x + 36, y + 20, `800 13px ${F}`, '#f8fafc');
+    txt(ctx, `${dmgTag}${rngTag}`, x + 276, y + 20, `700 10.5px ${M}`, '#fbbf24', 'right');
     wrapTxt(ctx, ab.description, x + 12, y + 44, 264, 11, `600 10.5px ${F}`, '#cbd5e1');
     reg.push({ x, y, w: 286, h: 62, action: 'selectAbility', payload: id });
   });

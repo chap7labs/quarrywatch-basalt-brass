@@ -48,7 +48,7 @@ export function createBattleSession(mapIndex = 0, seed = 20261213) {
     crackingTiles: new Set(), tremorCountdown: 1, lastTremorCollapsed: [],
     units: [], turnQueue: [], activeUnitId: null, turn: 1, selectedAbilityId: null,
     moveRange: new Map(), attackRange: [], moveSnapshot: null, hoverTile: null, targetHighlight: null,
-    preview: null, vfxEvents: [], lastCallout: '', bannerCallout: '', bannerSub: '', shotOverlay: null,
+    preview: null, vfxEvents: [], lastCallout: '', bannerCallout: '', bannerSub: '', bannerStyle: '', shotOverlay: null,
     lastPath: [], campaignCleared: [],
     stats: { enemiesTotal: 0, enemiesDefeated: 0, stars: 3, shotsFired: 0, combosTriggered: 0 },
   };
@@ -104,6 +104,7 @@ export function loadMap(session, mapIndex = 0, seed = session.seed) {
   session.lastPath = [];
   session.bannerCallout = '';
   session.bannerSub = '';
+  session.bannerStyle = '';
   session.shotOverlay = null;
   session.lastCallout = `${template.name.toUpperCase()} · MAP ${template.index} OF ${CAMPAIGN_MAPS.length}`;
 
@@ -259,7 +260,7 @@ export function executeAbilityAt(session, col, row) {
         session.campaignCleared.push(session.map.id);
       }
       const starsStr = '★'.repeat(session.stats.stars);
-      session.lastCallout = `MAP ${session.map.index} CLEARED · TURN ${session.turn} · ${session.stats.enemiesDefeated}/${session.stats.enemiesTotal} ENEMIES DEFEATED · ${starsStr}`;
+      session.lastCallout = `MAP ${session.map.index} CLEARED · TURN ${session.turn} · ${session.stats.enemiesDefeated}/${session.stats.enemiesTotal} FOES CLEARED · ${starsStr}`;
     }
     updateUnitOverlays(session);
     return result;
@@ -284,7 +285,7 @@ export function endActiveUnitTurn(session) {
       session.campaignCleared.push(session.map.id);
     }
     const starsStr = '★'.repeat(session.stats.stars);
-    session.lastCallout = `MAP ${session.map.index} CLEARED · TURN ${session.turn} · ${session.stats.enemiesDefeated}/${session.stats.enemiesTotal} ENEMIES DEFEATED · ${starsStr}`;
+    session.lastCallout = `MAP ${session.map.index} CLEARED · TURN ${session.turn} · ${session.stats.enemiesDefeated}/${session.stats.enemiesTotal} FOES CLEARED · ${starsStr}`;
   } else if (outcome === 'DEFEAT') {
     session.lastCallout = `SQUAD OVERRUN ON TURN ${session.turn}`;
   }
@@ -352,10 +353,14 @@ export function loadShowcaseShot(session, shotIndex) {
     session.turnQueue = buildTurnQueue(session.units);
     session.activeUnitId = wincher.id;
     session.selectedAbilityId = 'winch_hook';
-    syncEnemyStats(session); updateUnitOverlays(session); hoverAt(session, 2, 3);
+    syncEnemyStats(session);
+    session.stats.enemiesTotal = 6;
+    session.stats.enemiesDefeated = 2;
+    updateUnitOverlays(session); hoverAt(session, 2, 3);
     session.targetHighlight = { col: 2, row: 3 };
-    session.bannerCallout = 'TREMOR CHAIN ×3: WINCH → CRACKING LEDGE + KEG → CHASM KO! · 94%';
-    session.bannerSub = 'TREMOR IN 1 TURN · 3 LEDGES CRACKING · PARAPET BYPASSED · CHAIN BLAST';
+    session.bannerStyle = 'parchment';
+    session.bannerCallout = 'HIT 94% · -18 DMG → CHASM KO! · TREMOR CHAIN ×3';
+    session.bannerSub = 'DMG: WINCH 6 + KEG 8 + LEDGE DROP 4  |  HIT: BASE 75% + LEDGE +15% + PINCER +14% - RANGE 10%';
     session.lastCallout = session.bannerCallout;
     session.shotOverlay = { chainArc: { fromCol: 5, fromRow: 4, toCol: 2, toRow: 3 }, blastCenter: { col: 4, row: 3 }, blastRadius: 1, shoveArrow: { fromCol: 2, fromRow: 3, viaCol: 4, viaRow: 3, toCol: 5, toRow: 3 }, diegeticIcons: ['winch', 'crack', 'keg', 'chasm'] };
     return session;
@@ -381,7 +386,9 @@ export function loadShowcaseShot(session, shotIndex) {
     updateUnitOverlays(session);
     resolveAttack(session, rammer, { col: 4, row: 4 }, ABILITIES.iron_ram);
     syncEnemyStats(session);
-    session.bannerCallout = 'LEDGES COLLAPSE! RAM +4 · KEG +8 BURN · 2 CHASM KO!';
+    session.stats.enemiesTotal = 6;
+    session.stats.enemiesDefeated = 4;
+    session.bannerCallout = 'LEDGES COLLAPSE! RAM -4 · KEG -8 BURN · 2 CHASM KO!';
     session.bannerSub = 'TREMOR SHATTER · MOLTEN BASALT · CHAIN DETONATION';
     session.lastCallout = session.bannerCallout;
     session.shotOverlay = { blastCenter: { col: 5, row: 3 }, blastRadius: 1, shoveArrow: { fromCol: 4, fromRow: 4, viaCol: 4, viaRow: 3, toCol: 4, toRow: 2 }, diegeticIcons: ['ram', 'crack', 'keg', 'chasm'] };
@@ -407,8 +414,9 @@ export function loadShowcaseShot(session, shotIndex) {
     resolveAttack(session, bolter, { col: 3, row: 2 }, ABILITIES.crane_shot);
     session.targetHighlight = { col: 3, row: 2 };
     syncEnemyStats(session);
-    session.bannerCallout = 'MISSED! PARAPET BLOCK -35% · LOW LEDGE -15% · ROLL 68 > 45%';
-    session.bannerSub = 'BOLT DEFLECTED OFF STONE PARAPET · REPOSITION FOR LEDGE DROP';
+    session.bannerStyle = 'miss_cream';
+    session.bannerCallout = 'MISSED! — PARAPET BLOCK (-35%)';
+    session.bannerSub = 'ROLL 68 > 45%  (BASE 95% - PARAPET 35% - LOW LEDGE 15%)';
     session.lastCallout = session.bannerCallout;
     session.shotOverlay = { deflectArc: { fromCol: 1, fromRow: 3, coverCol: 2, coverRow: 2, toCol: 3, toRow: 2 } };
     return session;
@@ -425,7 +433,7 @@ export function loadShowcaseShot(session, shotIndex) {
     session.campaignCleared = ['windmill_ridge', 'basalt_bridge', 'limestone_steps'];
     syncEnemyStats(session);
     session.stats.stars = 3;
-    session.bannerCallout = 'MAP 3 CLEARED · TURN 6 · 6/6 FOES DEFEATED · ★★★';
+    session.bannerCallout = 'MAP 3 CLEARED · TURN 6 · 6/6 FOES CLEARED · ★★★';
     session.bannerSub = '8 QUARRY MAPS · TREMOR LEDGES · 4 GUILD CLASSES · 6 FOE TYPES';
     session.lastCallout = session.bannerCallout;
     updateUnitOverlays(session);

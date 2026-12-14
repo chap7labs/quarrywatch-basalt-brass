@@ -75,7 +75,7 @@ function drawChasm(ctx, col, row, th, cam, t) {
   ctx.restore();
 }
 
-function drawCrackingLedge(ctx, sk, c, t) {
+function drawCrackingLedge(ctx, sk, c, t, showBadge = true) {
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   const pulse = 0.8 + Math.sin(t * 5 + c.x * 0.05) * 0.2;
   const crack = (pts) => {
@@ -87,16 +87,18 @@ function drawCrackingLedge(ctx, sk, c, t) {
   crack([[c.x - 5, c.y + 1], [c.x - 10, c.y + 10], [c.x - 6, c.y + Math.min(sk - 3, 24)]]);
   crack([[c.x + 4, c.y - 2], [c.x + 12, c.y + 11], [c.x + 15, c.y + Math.min(sk - 4, 21)]]);
   [[-11, 13], [0, 17], [12, 12], [20, 4]].forEach(([dx, dy], i) => { ctx.fillStyle = i % 2 ? '#ff5a1f' : '#fef08a'; ctx.fillRect(c.x + dx - 1.5, c.y + dy - 1.5, 3, 3); });
-  const bx = c.x + 17, by = c.y - 11;
-  ctx.fillStyle = '#111827'; ctx.strokeStyle = '#ff5a1f'; ctx.lineWidth = 1.6;
-  ctx.beginPath(); ctx.roundRect(bx - 19, by - 7, 38, 13, 3); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#fef08a'; ctx.font = '800 8.5px "Segoe UI",system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('DROP!', bx - 3, by);
-  poly(ctx, [[bx + 12, by - 2], [bx + 16, by - 2], [bx + 14, by + 3]], '#ff5a1f');
+  if (showBadge) {
+    const bx = c.x + 14, by = c.y + 4;
+    ctx.fillStyle = '#111827'; ctx.strokeStyle = '#ff5a1f'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.roundRect(bx - 19, by - 7, 38, 13, 3); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fef08a'; ctx.font = '800 8.5px "Segoe UI",system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('DROP!', bx - 3, by);
+    poly(ctx, [[bx + 12, by - 2], [bx + 16, by - 2], [bx + 14, by + 3]], '#ff5a1f');
+  }
   ctx.restore();
 }
 
-function drawStone(ctx, map, col, row, elev, th, cam, isCracking, t) {
+function drawStone(ctx, map, col, row, elev, th, cam, isCracking, t, showDropBadge = true) {
   const hw = cam.tileW * 0.5, hh = cam.tileH * 0.5, sk = 24 + elev * cam.elevStep, c = gridToScreen(col, row, elev, cam), top = tileDiamond(c.x, c.y, hw, hh);
   poly(ctx, [top[3], top[2], { x: top[2].x, y: top[2].y + sk }, { x: top[3].x, y: top[3].y + sk }], th.leftFace, th.mortar);
   poly(ctx, [top[2], top[1], { x: top[1].x, y: top[1].y + sk }, { x: top[2].x, y: top[2].y + sk }], th.rightFace, th.mortar);
@@ -118,7 +120,7 @@ function drawStone(ctx, map, col, row, elev, th, cam, isCracking, t) {
     poly(ctx, [top[3], top[0], { x: c.x - hw * 0.16, y: c.y - hh * 0.18 }, { x: c.x - hw * 0.42, y: c.y + hh * 0.28 }], 'rgba(8,14,24,0.36)');
   if (inBounds(col, row - 1) && getElevation(map, col, row - 1) > elev)
     poly(ctx, [top[0], top[1], { x: c.x + hw * 0.44, y: c.y - hh * 0.04 }, { x: c.x, y: c.y - hh * 0.28 }], 'rgba(8,14,24,0.3)');
-  if (isCracking) drawCrackingLedge(ctx, sk, c, t);
+  if (isCracking) drawCrackingLedge(ctx, sk, c, t, showDropBadge);
 }
 
 function drawBlock(ctx, cx, cy, h, r, th, border) {
@@ -175,21 +177,33 @@ function drawProp(ctx, tr, cx, cy, th, t) {
 export function renderDiorama(ctx, session, t, hooks = {}) {
   const { map, units } = session, th = getBiomeTheme(map.biome), crk = hooks.crackingTiles ?? session.crackingTiles;
   renderBoardBackdrop(ctx, map, t);
-  const uMap = new Map();
-  for (const u of units) if (u.alive) uMap.set(`${u.col},${u.row}`, u);
+  const uMap = new Map(), uScreens = [];
+  for (const u of units) {
+    if (!u.alive) continue;
+    uMap.set(`${u.col},${u.row}`, u);
+    uScreens.push(gridToScreen(u.col, u.row, Math.max(0, getElevation(map, u.col, u.row)), BOARD_CAMERA));
+  }
+  let dropBadges = 0;
   for (let s = 0; s <= (GRID_SIZE - 1) * 2; s++) {
     for (let c = 0; c < GRID_SIZE; c++) {
       const r = s - c;
       if (r < 0 || r >= GRID_SIZE) continue;
       const elev = getElevation(map, c, r), tr = getTerrain(map, c, r);
+      const u = uMap.get(`${c},${r}`);
       if (elev < 0 || tr === 'chasm') drawChasm(ctx, c, r, th, BOARD_CAMERA, t);
       else {
-        drawStone(ctx, map, c, r, elev, th, BOARD_CAMERA, Boolean(crk?.has(`${c},${r}`)), t);
+        const isCrk = Boolean(crk?.has(`${c},${r}`));
+        let showDrop = isCrk && !u && dropBadges < 2;
+        if (showDrop) {
+          const tp = gridToScreen(c, r, elev, BOARD_CAMERA), bx = tp.x + 14, by = tp.y + 4;
+          if (uScreens.some((up) => Math.abs(up.x - bx) < 34 && by >= up.y - 68 && by <= up.y + 10)) showDrop = false;
+          if (showDrop) dropBadges += 1;
+        }
+        drawStone(ctx, map, c, r, elev, th, BOARD_CAMERA, isCrk, t, showDrop);
         hooks.onTileSurface?.(c, r, elev);
         const pos = gridToScreen(c, r, elev, BOARD_CAMERA);
         if (tr !== 'stone') drawProp(ctx, tr, pos.x, pos.y, th, t);
       }
-      const u = uMap.get(`${c},${r}`);
       if (u) hooks.onDrawUnit?.(u, elev);
     }
   }

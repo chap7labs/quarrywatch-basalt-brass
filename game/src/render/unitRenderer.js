@@ -98,31 +98,38 @@ export function drawUnit(ctx, u, elev, act, t) {
   ctx.restore();
 }
 
-function drawDiegeticBadge(ctx, kind, x, y) {
+function drawDiegeticBadge(ctx, kind, x, y, scale = 1) {
   ctx.save();
+  ctx.translate(x, y);
+  if (scale !== 1) ctx.scale(scale, scale);
   if (kind === 'shield') {
-    poly(ctx, [[x - 7, y - 7], [x + 7, y - 7], [x + 7, y + 1], [x, y + 8], [x - 7, y + 1]], '#cbd5e1', OUT, 1.6);
-    seg(ctx, x, y - 5, x, y + 5, '#475569', 1.6); seg(ctx, x - 4, y - 2, x + 4, y - 2, '#475569', 1.6);
+    poly(ctx, [[-7, -7], [7, -7], [7, 1], [0, 8], [-7, 1]], '#cbd5e1', OUT, 1.6);
+    seg(ctx, 0, -5, 0, 5, '#475569', 1.6); seg(ctx, -4, -2, 4, -2, '#475569', 1.6);
   } else if (kind === 'flame') {
     ctx.fillStyle = '#ff5a1f'; ctx.strokeStyle = OUT; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.moveTo(x, y - 9); ctx.quadraticCurveTo(x + 8, y, x + 5, y + 7); ctx.quadraticCurveTo(x, y + 10, x - 5, y + 7); ctx.quadraticCurveTo(x - 8, y, x, y - 9); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(x, y + 3, 2.7, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0, -9); ctx.quadraticCurveTo(8, 0, 5, 7); ctx.quadraticCurveTo(0, 10, -5, 7); ctx.quadraticCurveTo(-8, 0, 0, -9); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(0, 3, 2.7, 0, Math.PI * 2); ctx.fill();
   } else if (kind === 'drop') {
-    rr(ctx, x - 14, y - 7, 28, 13, 3, '#111827', '#fbbf24', 1.4);
+    rr(ctx, -14, -7, 28, 13, 3, '#111827', '#fbbf24', 1.4);
     ctx.fillStyle = '#fef08a'; ctx.font = '800 8px "Segoe UI",system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('DROP', x, y);
+    ctx.fillText('DROP', 0, 0);
   } else if (kind === 'pinned') {
-    circ(ctx, x - 3, y, 4, null, '#e2e8f0', 2); circ(ctx, x + 3, y, 4, null, '#94a3b8', 2);
-    seg(ctx, x - 5, y - 5, x + 5, y + 5, '#ef4444', 1.8);
+    circ(ctx, -3, 0, 4, null, '#e2e8f0', 2); circ(ctx, 3, 0, 4, null, '#94a3b8', 2);
+    seg(ctx, -5, -5, 5, 5, '#ef4444', 1.8);
   }
   ctx.restore();
 }
 
 export function drawUnitPlates(ctx, s, pv) {
+  const unitPos = new Map();
   for (const u of s.units) {
     if (!u.alive) continue;
-    const elev = Math.max(0, getElevation(s.map, u.col, u.row)), tr = getTerrain(s.map, u.col, u.row);
-    const pos = gridToScreen(u.col, u.row, elev, BOARD_CAMERA);
+    unitPos.set(u.id, gridToScreen(u.col, u.row, Math.max(0, getElevation(s.map, u.col, u.row)), BOARD_CAMERA));
+  }
+  for (const u of s.units) {
+    if (!u.alive) continue;
+    const tr = getTerrain(s.map, u.col, u.row), pos = unitPos.get(u.id);
+    const elev = Math.max(0, getElevation(s.map, u.col, u.row));
     const boss = u.archetypeId === 'siege_captain', tgt = pv?.defender?.id === u.id, w = boss ? 48 : 38, px = Math.round(pos.x - w * 0.5), py = Math.round(pos.y - (boss ? 76 : 64));
     ctx.save();
     rr(ctx, px - 2, py - 2, w + 4, 10, 3, 'rgba(11,14,20,0.92)', tgt ? '#fbbf24' : u.id === s.activeUnitId ? '#eab308' : '#3b4252', tgt || u.id === s.activeUnitId ? 1.8 : 1);
@@ -134,12 +141,17 @@ export function drawUnitPlates(ctx, s, pv) {
       ctx.fillStyle = '#fde047'; ctx.fillRect(px + Math.round(w * rp), py, Math.round(w * (pct - rp)), 6);
     }
     const icons = [];
-    const defArc = s.shotOverlay?.deflectArc;
-    if ((u.statuses?.braceArmor ?? 0) > 0 || (tgt && pv?.coverType !== 'none') || (defArc && u.col === defArc.toCol && u.row === defArc.toRow)) icons.push('shield');
+    const defArc = s.shotOverlay?.deflectArc, isDefTgt = Boolean(defArc && u.col === defArc.toCol && u.row === defArc.toRow);
+    if ((u.statuses?.braceArmor ?? 0) > 0 || (tgt && pv?.coverType !== 'none') || isDefTgt) icons.push('shield');
     if ((u.statuses?.burning ?? 0) > 0 || tr === 'oil' || tr === 'fire' || tr === 'ember_grate') icons.push('flame');
     if (elev >= 1 && (u.range >= 2 || (pv?.isHighGround && u.id === s.activeUnitId))) icons.push('drop');
     if ((u.statuses?.pinned ?? 0) > 0) icons.push('pinned');
-    icons.slice(0, 3).forEach((ic, idx) => drawDiegeticBadge(ctx, ic, pos.x + 28, pos.y - 38 + idx * 17));
+    const hits = (bx) => [...unitPos.entries()].some(([id, op]) => id !== u.id && Math.abs(op.x - bx) < 32 && pos.y - 38 >= op.y - 54 && pos.y - 38 <= op.y + 18);
+    const side = hits(pos.x + 28) && !hits(pos.x - 28) ? -1 : 1;
+    icons.slice(0, 3).forEach((ic, idx) => {
+      const sc = isDefTgt && ic === 'shield' ? 1.35 : 1;
+      drawDiegeticBadge(ctx, ic, pos.x + side * (sc > 1 ? 32 : 28), pos.y - 38 + idx * 17, sc);
+    });
     const tags = [];
     if (u.statuses?.exposed > 0) tags.push(['EXPOSED', '#7c2d12', '#fdba74']);
     if (u.statuses?.overwatch?.charges > 0) tags.push(['OVERWATCH', '#1e3a8a', '#93c5fd']);

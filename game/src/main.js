@@ -28,7 +28,11 @@ const isShowcase = shotParam >= 1 && shotParam <= 4;
 
 if (isShowcase) {
   loadShowcaseShot(session, shotParam);
-  if (shotParam === 2) {
+  if (shotParam === 1) {
+    session.vfxEvents = [
+      { type: 'floating_text', col: 2, row: 3, text: '-18 HP · KO!', tone: 'crimson', dx: 66, dy: 22, size: 20 },
+    ];
+  } else if (shotParam === 2) {
     session.vfxEvents = [
       { type: 'wall_slam', col: 4, row: 3 },
       { type: 'ledge_debris', col: 4, row: 3 },
@@ -36,14 +40,14 @@ if (isShowcase) {
       { type: 'keg_blast', col: 5, row: 3 },
       { type: 'fire_burst', col: 4, row: 3 },
       { type: 'fire_burst', col: 5, row: 4 },
-      { type: 'floating_text', col: 4, row: 4, text: '+4 RAM', tone: 'brass', dx: -76, dy: -26 },
-      { type: 'floating_text', col: 5, row: 3, text: '+8 BURN', tone: 'fire', dx: 64, dy: -26 },
-      { type: 'floating_text', col: 4, row: 2, text: '2 CHASM KO!', tone: 'crimson', dx: 0, dy: -16 },
+      { type: 'floating_text', col: 4, row: 4, text: '-4 RAM', tone: 'brass', dx: -76, dy: -26, size: 19 },
+      { type: 'floating_text', col: 5, row: 3, text: '-8 BURN', tone: 'fire', dx: 64, dy: -26, size: 19 },
+      { type: 'floating_text', col: 4, row: 2, text: '2 CHASM KO!', tone: 'crimson', dx: 0, dy: -16, size: 19 },
     ];
   } else if (shotParam === 3) {
     session.vfxEvents = [
       { type: 'bolt_deflect', fromCol: 1, fromRow: 3, toCol: 3, toRow: 2, coverCol: 2, coverRow: 2 },
-      { type: 'floating_text', col: 3, row: 2, text: 'MISSED!', tone: 'slate' },
+      { type: 'floating_text', col: 3, row: 2, text: 'MISSED!', tone: 'crimson', pill: true, size: 22, dy: -14 },
     ];
   }
   absorbSessionVfx(vfxState, session, true);

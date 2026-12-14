@@ -124,9 +124,20 @@ export function renderVfx(ctx, s, vs, tSec) {
     } else if (ev.type === 'floating_text') {
       const k = `${ev.col},${ev.row}`, slot = stk.get(k) ?? 0; stk.set(k, slot + 1);
       const p = tc(map, ev.col, ev.row, -72 - slot * 24), lift = ev.pinned ? 0 : t * 20, px = p.x + (ev.dx ?? 0), py = p.y + (ev.dy ?? 0) - lift;
-      ctx.font = `800 17px ${FNT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.lineWidth = 5; ctx.strokeStyle = '#090b10'; ctx.strokeText(ev.text, px, py);
-      ctx.fillStyle = TONE[ev.tone] ?? '#f8fafc'; ctx.fillText(ev.text, px, py);
+      const sz = ev.size ?? 17;
+      ctx.font = `800 ${sz}px ${FNT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round'; ctx.miterLimit = 2;
+      if (ev.pill) {
+        const pw = ctx.measureText(ev.text).width + 22, ph = sz + 12;
+        ctx.fillStyle = '#dc2626'; ctx.strokeStyle = '#111827'; ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.roundRect(px - pw * 0.5, py - ph * 0.5, pw, ph, 6); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#fecaca'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.roundRect(px - pw * 0.5 + 2, py - ph * 0.5 + 2, pw - 4, ph - 4, 4); ctx.stroke();
+        ctx.fillStyle = '#ffffff'; ctx.fillText(ev.text, px, py + 0.5);
+      } else {
+        ctx.lineWidth = Math.max(5, Math.round(sz * 0.3)); ctx.strokeStyle = '#090b10'; ctx.strokeText(ev.text, px, py);
+        ctx.fillStyle = TONE[ev.tone] ?? '#f8fafc'; ctx.fillText(ev.text, px, py);
+      }
     }
     ctx.restore();
   }
@@ -136,12 +147,49 @@ export function renderCalloutBanner(ctx, s, show) {
   if (s.phase !== 'PLAYING') return;
   const text = s.bannerCallout || s.preview?.calloutText || (show ? s.lastCallout : '');
   if (!text) return;
+  const sub = s.bannerSub || (!s.bannerCallout && s.preview?.modifiers?.length ? s.preview.modifiers.join('   ·   ') : '');
+  ctx.save();
+  if (s.bannerStyle === 'parchment' || s.bannerStyle === 'miss_cream') {
+    const isMiss = s.bannerStyle === 'miss_cream';
+    let l1Sz = isMiss ? 27 : 22, l2Sz = isMiss ? 16.5 : 14.5, tw = 0, sw = 0;
+    for (; l1Sz >= 18; l1Sz -= 1) { ctx.font = `800 ${l1Sz}px ${FNT}`; tw = ctx.measureText(text).width; if (tw <= 800) break; }
+    for (; l2Sz >= 12; l2Sz -= 0.5) { ctx.font = `800 ${l2Sz}px ${FNT}`; sw = sub ? ctx.measureText(sub).width : 0; if (sw <= 808) break; }
+    const cw = Math.max(isMiss ? 580 : 460, Math.min(856, Math.max(tw, sw) + 60)), ch = isMiss ? 74 : 70;
+    const x = Math.max(220, Math.round(646 - cw * 0.5)), y = 58, cx = x + cw * 0.5;
+    ctx.fillStyle = isMiss ? '#fffbeb' : '#fdf6e3';
+    ctx.beginPath(); ctx.roundRect(x, y, cw, ch, 9); ctx.fill();
+    ctx.strokeStyle = isMiss ? '#dc2626' : '#1e293b'; ctx.lineWidth = isMiss ? 3 : 2.5; ctx.stroke();
+    ctx.strokeStyle = '#d97706'; ctx.lineWidth = isMiss ? 2 : 1.5;
+    ctx.beginPath(); ctx.roundRect(x + 4, y + 4, cw - 8, ch - 8, 6); ctx.stroke();
+    ctx.font = `800 ${l1Sz}px ${FNT}`; ctx.textBaseline = 'middle';
+    if (isMiss) {
+      ctx.fillStyle = '#b91c1c'; ctx.textAlign = 'center'; ctx.fillText(text, cx, y + 25);
+    } else {
+      const parts = text.split(' · ');
+      if (parts.length >= 2) {
+        let curX = cx - tw * 0.5;
+        ctx.textAlign = 'left';
+        parts.forEach((p, idx) => {
+          const segStr = idx < parts.length - 1 ? `${p} · ` : p;
+          ctx.fillStyle = p.includes('DMG') || p.includes('KO') ? '#b91c1c' : '#0f172a';
+          ctx.fillText(segStr, curX, y + 23);
+          curX += ctx.measureText(segStr).width;
+        });
+      } else {
+        ctx.fillStyle = '#0f172a'; ctx.textAlign = 'center'; ctx.fillText(text, cx, y + 23);
+      }
+    }
+    if (sub) {
+      ctx.font = `800 ${l2Sz}px ${FNT}`; ctx.fillStyle = isMiss ? '#111827' : '#0f172a'; ctx.textAlign = 'center';
+      ctx.fillText(sub, cx, y + (isMiss ? 54 : 50));
+    }
+    ctx.restore();
+    return;
+  }
   const miss = text.startsWith('MISSED'), combo = text.includes('TREMOR') || text.includes('COLLAPSE') || text.includes('KO!') || text.includes('BURN');
   const bd = miss ? '#ef4444' : combo ? '#ff5a1f' : '#d4a84f', fg = miss ? '#fecaca' : combo ? '#fef08a' : '#f8fafc';
-  ctx.save();
   let tw = 0;
   for (const sz of [22, 19, 17]) { ctx.font = `800 ${sz}px ${FNT}`; tw = ctx.measureText(text).width; if (tw <= 840) break; }
-  const sub = s.bannerSub || (!s.bannerCallout && s.preview?.modifiers?.length ? s.preview.modifiers.join('   ·   ') : '');
   const cw = Math.max(400, Math.min(920, tw + 52)), ch = sub ? 56 : 42, x = Math.round(640 - cw * 0.5), y = 58;
   ctx.fillStyle = 'rgba(17,24,39,0.95)'; ctx.beginPath(); ctx.roundRect(x, y, cw, ch, 8); ctx.fill();
   ctx.strokeStyle = bd; ctx.lineWidth = 2.5; ctx.stroke();
