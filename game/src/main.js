@@ -1,0 +1,113 @@
+/**
+ * Bootstrap for QUARRYWATCH: Basalt & Brass (1280x720 isometric tactics engine).
+ */
+
+import { isMuted, playExplosion, playHit, playMiss } from './audio/soundEngine.js';
+import { attachControls } from './input/controls.js';
+import { renderDiorama } from './render/boardRenderer.js';
+import { renderHud } from './render/hudRenderer.js';
+import { buildOverlayContext, drawTileOverlay, renderPathAndPreviewOverlays } from './render/overlayRenderer.js';
+import { drawUnit, drawUnitPlates } from './render/unitRenderer.js';
+import { absorbSessionVfx, createVfxState, renderCalloutBanner, renderVfx, stepVfxState } from './render/vfxRenderer.js';
+import { createBattleSession, getActiveUnit, loadShowcaseShot, stepEnemyTurn } from './state/battleSession.js';
+
+const canvas = document.getElementById('game-canvas');
+const ctx = canvas.getContext('2d');
+
+const session = createBattleSession(0, 20261213);
+const vfxState = createVfxState();
+const uiState = {
+  isMuted: isMuted(),
+  mapDrawerOpen: false,
+  hudRegions: [],
+  calloutTimer: 0,
+};
+
+const shotParam = Number(new URLSearchParams(window.location.search).get('shot') || 0);
+const isShowcase = shotParam >= 1 && shotParam <= 4;
+
+if (isShowcase) {
+  loadShowcaseShot(session, shotParam);
+  if (shotParam === 2) {
+    session.vfxEvents.push(
+      { type: 'wall_slam', col: 4, row: 3 },
+      { type: 'keg_blast', col: 4, row: 3 },
+      { type: 'fire_burst', col: 4, row: 4 },
+      { type: 'fire_burst', col: 5, row: 4 },
+      { type: 'floating_text', col: 4, row: 4, text: '+6 COLLISION', tone: 'brass', dx: -68, dy: -22 },
+      { type: 'floating_text', col: 4, row: 4, text: '-8 BURN!', tone: 'fire', dx: 68, dy: -22 },
+    );
+  } else if (shotParam === 3) {
+    session.vfxEvents.push(
+      { type: 'bolt_deflect', fromCol: 1, fromRow: 3, toCol: 3, toRow: 2, coverCol: 2, coverRow: 2 },
+      { type: 'floating_text', col: 3, row: 2, text: 'MISSED!', tone: 'slate' },
+    );
+  }
+  absorbSessionVfx(vfxState, session, true);
+  uiState.calloutTimer = 999;
+}
+
+attachControls(canvas, session, uiState);
+
+let enemyCooldown = 0.42;
+let lastTs = performance.now();
+
+function renderFrame(timeSec) {
+  const overlayCtx = buildOverlayContext(session);
+
+  renderDiorama(ctx, session, timeSec, {
+    onTileSurface(col, row, elev) {
+      drawTileOverlay(ctx, session, overlayCtx, col, row, elev, timeSec);
+    },
+    onDrawUnit(unit, elev) {
+      drawUnit(ctx, unit, elev, unit.id === session.activeUnitId, timeSec);
+    },
+  });
+
+  renderPathAndPreviewOverlays(ctx, session, timeSec);
+  drawUnitPlates(ctx, session, session.preview);
+  renderVfx(ctx, session, vfxState, timeSec);
+  renderCalloutBanner(ctx, session, uiState.calloutTimer > 0);
+  uiState.hudRegions = renderHud(ctx, session, uiState);
+}
+
+function tick(now) {
+  const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+  lastTs = now;
+
+  if (!isShowcase) {
+    if (session.vfxEvents.length > 0) {
+      absorbSessionVfx(vfxState, session, false);
+    }
+    stepVfxState(vfxState, dt);
+    if (uiState.calloutTimer > 0) {
+      uiState.calloutTimer = Math.max(0, uiState.calloutTimer - dt);
+    }
+
+    const active = getActiveUnit(session);
+    if (session.phase === 'PLAYING' && active && active.team === 'enemy') {
+      enemyCooldown -= dt;
+      if (enemyCooldown <= 0) {
+        const res = stepEnemyTurn(session);
+        enemyCooldown = 0.42;
+        if (res?.resolution) {
+          uiState.calloutTimer = 2.0;
+          if (!res.resolution.hit) playMiss();
+          else if (res.resolution.events.some((e) => e.type === 'keg_blast' || e.type === 'fire_burst')) playExplosion();
+          else playHit();
+        }
+      }
+    } else {
+      enemyCooldown = 0.35;
+    }
+  }
+
+  renderFrame(now / 1000);
+  window.requestAnimationFrame(tick);
+}
+
+renderFrame(0.35);
+if (document.fonts?.ready) {
+  document.fonts.ready.then(() => renderFrame(0.35));
+}
+window.requestAnimationFrame(tick);
