@@ -3,10 +3,11 @@
  */
 
 export const PLAYER_CLASSES = {
-  bulwark: {
-    id: 'bulwark',
-    name: 'Bulwark',
-    role: 'Heavy Shieldbreacher',
+  rammer: {
+    id: 'rammer',
+    name: 'RAMMER',
+    role: 'Iron Ram Breacher',
+    subtitle: 'Iron Ram Breacher',
     palette: {
       theme: 'Ivory / Cobalt / Brushed Brass',
       primary: '#ebe5d5',
@@ -21,14 +22,15 @@ export const PLAYER_CLASSES = {
       init: 6,
       range: 1,
     },
-    weapon: 'Pneumatic Tower Shield & Ram Mace',
+    weapon: 'Tower Shield & Iron Ram',
     silhouette: 'Broad horned pauldrons, slab tower shield, brass-riveted crest',
-    abilities: ['bash', 'brace'],
+    abilities: ['iron_ram', 'stone_brace'],
   },
-  arbalest: {
-    id: 'arbalest',
-    name: 'Arbalest',
-    role: 'High-Ground Marksman',
+  bolter: {
+    id: 'bolter',
+    name: 'BOLTER',
+    role: 'Crane Marksman',
+    subtitle: 'Crane Marksman',
     palette: {
       theme: 'Ivory / Cobalt / Brushed Brass',
       primary: '#e8e2d0',
@@ -43,14 +45,15 @@ export const PLAYER_CLASSES = {
       init: 9,
       range: 5,
     },
-    weapon: 'Twin-Limb Torsion Arbalest',
-    silhouette: 'Long split-tail cloak, brass rangefinder visor, heavy crossbow',
-    abilities: ['pierce_shot', 'pinning_bolt'],
+    weapon: 'Heavy Crane Crossbow',
+    silhouette: 'Long split-tail cloak, brass rangefinder visor, crane crossbow',
+    abilities: ['crane_shot', 'pinning_bolt'],
   },
-  sapper: {
-    id: 'sapper',
-    name: 'Sapper',
-    role: 'Alchemical Demolitionist',
+  kilner: {
+    id: 'kilner',
+    name: 'KILNER',
+    role: 'Kiln Demolitionist',
+    subtitle: 'Kiln Demolitionist',
     palette: {
       theme: 'Ivory / Cobalt / Brushed Brass',
       primary: '#e4decb',
@@ -65,14 +68,15 @@ export const PLAYER_CLASSES = {
       init: 7,
       range: 4,
     },
-    weapon: 'Bandolier Mortar & Oil Flasks',
+    weapon: 'Kiln Mortar & Tar Flasks',
     silhouette: 'Brass pressure pack, goggled hood, hip-slung flask rack',
-    abilities: ['oil_flask', 'cinder_bomb'],
+    abilities: ['tar_flask', 'cinder_bomb'],
   },
-  vanguard: {
-    id: 'vanguard',
-    name: 'Vanguard',
-    role: 'Flanker & Hook Duelist',
+  wincher: {
+    id: 'wincher',
+    name: 'WINCHER',
+    role: 'Winch & Halberdier',
+    subtitle: 'Winch & Halberdier',
     palette: {
       theme: 'Ivory / Cobalt / Brushed Brass',
       primary: '#ede7d8',
@@ -89,7 +93,7 @@ export const PLAYER_CLASSES = {
     },
     weapon: 'Glaive Halberd & Winch Grapple',
     silhouette: 'Swept crest helm, long-hafted halberd, wrist-mounted winch',
-    abilities: ['lunge', 'hook_pull'],
+    abilities: ['winch_hook', 'halberd_lunge'],
   },
 };
 

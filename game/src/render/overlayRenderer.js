@@ -40,11 +40,15 @@ export function buildOverlayContext(s) {
       for (let c = ow.center.col - ow.radius; c <= ow.center.col + ow.radius; c++)
         if (inBounds(c, r) && chebyshev({ col: c, row: r }, ow.center) <= ow.radius) overwatchSet.add(tileKey(c, r));
   }
-  const h = s.hoverTile;
+  const h = s.hoverTile, bc = s.shotOverlay?.blastCenter, br = s.shotOverlay?.blastRadius ?? 1;
   if (h && ab && (ab.aoeRadius ?? 0) > 0 && attackSet.has(tileKey(h.col, h.row)))
     for (let dr = -ab.aoeRadius; dr <= ab.aoeRadius; dr++)
       for (let dc = -ab.aoeRadius; dc <= ab.aoeRadius; dc++)
         if (inBounds(h.col + dc, h.row + dr)) aoeSet.add(tileKey(h.col + dc, h.row + dr));
+  if (bc)
+    for (let dr = -br; dr <= br; dr++)
+      for (let dc = -br; dc <= br; dc++)
+        if (inBounds(bc.col + dc, bc.row + dr)) aoeSet.add(tileKey(bc.col + dc, bc.row + dr));
   return { active, attackSet, attackZoneSet, overwatchSet, aoeSet };
 }
 
@@ -67,7 +71,10 @@ export function drawTileOverlay(ctx, s, ov, col, row, elev, t) {
     strokeDia(ctx, p.x, p.y, 0.88, en ? '#ef4444' : '#f97316', en ? 2.6 : 1.5);
     if (en) chevrons(ctx, p.x, p.y, 0.94, '#fbbf24', 2.4);
   }
-  if (ov.aoeSet.has(key)) strokeDia(ctx, p.x, p.y, 0.84, `rgba(251,191,36,${0.68 + Math.sin(t * 5) * 0.25})`, 2.2, [5, 3]);
+  if (ov.aoeSet.has(key)) {
+    strokeDia(ctx, p.x, p.y, 0.88, '#111827', 3.2, [6, 4]);
+    strokeDia(ctx, p.x, p.y, 0.88, `rgba(255,183,3,${0.8 + Math.sin(t * 5) * 0.2})`, 2, [6, 4]);
+  }
   if (isTgt) {
     strokeDia(ctx, p.x, p.y, 0.98, '#ef4444', 2.8); strokeDia(ctx, p.x, p.y, 0.82, '#fbbf24', 1.8); chevrons(ctx, p.x, p.y, 1, '#fbbf24', 2.6);
   }

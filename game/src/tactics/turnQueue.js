@@ -3,7 +3,7 @@
  */
 
 import { getTerrain } from './gridMath.js';
-import { applyDamageToUnit } from './comboEngine.js';
+import { applyDamageToUnit, resolveQuarryTremor } from './comboEngine.js';
 
 export function buildTurnQueue(units) {
   return units
@@ -71,6 +71,7 @@ export function advanceTurn(session) {
   const active = session.units.find((u) => u.id === session.activeUnitId);
   if (active) {
     active.hasActedThisRound = true;
+    if (active.statuses?.pinned > 0) active.statuses.pinned -= 1;
   }
 
   const outcome = checkBattleOutcome(session.units);
@@ -91,6 +92,7 @@ export function advanceTurn(session) {
 
   if (!nextId) {
     tickRoundHazards(session);
+    resolveQuarryTremor(session);
     const postHazard = checkBattleOutcome(session.units);
     if (postHazard) {
       session.phase = postHazard;

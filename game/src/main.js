@@ -29,25 +29,42 @@ const isShowcase = shotParam >= 1 && shotParam <= 4;
 if (isShowcase) {
   loadShowcaseShot(session, shotParam);
   if (shotParam === 2) {
-    session.vfxEvents.push(
+    session.vfxEvents = [
       { type: 'wall_slam', col: 4, row: 3 },
-      { type: 'keg_blast', col: 4, row: 3 },
-      { type: 'fire_burst', col: 4, row: 4 },
+      { type: 'ledge_debris', col: 4, row: 3 },
+      { type: 'ledge_debris', col: 5, row: 4 },
+      { type: 'keg_blast', col: 5, row: 3 },
+      { type: 'fire_burst', col: 4, row: 3 },
       { type: 'fire_burst', col: 5, row: 4 },
-      { type: 'floating_text', col: 4, row: 4, text: '+6 COLLISION', tone: 'brass', dx: -68, dy: -22 },
-      { type: 'floating_text', col: 4, row: 4, text: '-8 BURN!', tone: 'fire', dx: 68, dy: -22 },
-    );
+      { type: 'floating_text', col: 4, row: 4, text: '+4 RAM', tone: 'brass', dx: -76, dy: -26 },
+      { type: 'floating_text', col: 5, row: 3, text: '+8 BURN', tone: 'fire', dx: 64, dy: -26 },
+      { type: 'floating_text', col: 4, row: 2, text: '2 CHASM KO!', tone: 'crimson', dx: 0, dy: -16 },
+    ];
   } else if (shotParam === 3) {
-    session.vfxEvents.push(
+    session.vfxEvents = [
       { type: 'bolt_deflect', fromCol: 1, fromRow: 3, toCol: 3, toRow: 2, coverCol: 2, coverRow: 2 },
       { type: 'floating_text', col: 3, row: 2, text: 'MISSED!', tone: 'slate' },
-    );
+    ];
   }
   absorbSessionVfx(vfxState, session, true);
   uiState.calloutTimer = 999;
 }
 
 attachControls(canvas, session, uiState);
+
+window.addEventListener('keydown', (ev) => {
+  if (ev.key.toLowerCase() !== 'p') return;
+  renderFrame(lastTs / 1000);
+  canvas.toBlob((blob) => {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `quarrywatch_shot_${shotParam || 'live'}.jpg`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }, 'image/jpeg', 0.9);
+});
 
 let enemyCooldown = 0.42;
 let lastTs = performance.now();
@@ -56,6 +73,7 @@ function renderFrame(timeSec) {
   const overlayCtx = buildOverlayContext(session);
 
   renderDiorama(ctx, session, timeSec, {
+    crackingTiles: session.crackingTiles,
     onTileSurface(col, row, elev) {
       drawTileOverlay(ctx, session, overlayCtx, col, row, elev, timeSec);
     },

@@ -3,13 +3,13 @@ import { getElevation, getTerrain, gridToScreen, GRID_SIZE, inBounds } from '../
 
 export const BOARD_CAMERA = { tileW: 76, tileH: 38, elevStep: 18, zoom: 1, originX: 670, originY: 196 };
 
-const B = (l, st, sb, sg, hz, te, tr, lf, rf, mt, ct, cg, cty) =>
-  ({ label: l, skyTop: st, skyBot: sb, sunGlow: sg, horizon: hz, topElev: te, topRim: tr, leftFace: lf, rightFace: rf, mortar: mt, chasmTop: ct, chasmGlow: cg, chasmType: cty });
+const B = (l, st, sb, sg, hz, te, tr, lf, rf, mt, ct, cg, cty, sl = '#090b0f', lit = 0) =>
+  ({ label: l, skyTop: st, skyBot: sb, skyLow: sl, sunGlow: sg, horizon: hz, topElev: te, topRim: tr, leftFace: lf, rightFace: rf, mortar: mt, chasmTop: ct, chasmGlow: cg, chasmType: cty, lit });
 
 export const BIOME_THEMES = {
-  limestone: B('LIMESTONE QUARRY', '#242019', '#13161b', 'rgba(255,212,138,.16)', '#3c3426', ['#c9ba98', '#dacba9', '#ebe0c4'], '#f4ecd6', '#9e8c6b', '#7a6a4f', 'rgba(65,52,34,.32)', '#161412', 'rgba(212,150,64,.18)', 'void'),
-  foundry: B('SMELTING FOUNDRY', '#2a1816', '#120e11', 'rgba(255,118,48,.2)', '#3f231e', ['#4f4749', '#625657', '#786765'], '#99827a', '#3d3538', '#2b2427', 'rgba(20,12,12,.45)', '#2c0d07', 'rgba(255,98,28,.55)', 'magma'),
-  canal: B('FLOODED SLUICES', '#17282e', '#0f171c', 'rgba(130,214,218,.16)', '#243c44', ['#7c9697', '#8fa9a8', '#a7c0bd'], '#cde0dc', '#587173', '#405558', 'rgba(26,46,50,.34)', '#123a46', 'rgba(56,189,248,.38)', 'water'),
+  limestone: B('LIMESTONE QUARRY', '#d8e7f2', '#edf2e6', 'rgba(255,236,179,.46)', '#9aaab8', ['#ebe1c5', '#f5eed8', '#fffaf0'], '#ffffff', '#687b91', '#485a6f', 'rgba(48,60,76,.38)', '#222e3c', 'rgba(255,196,112,.22)', 'void', '#c5d1d8', 1),
+  foundry: B('SMELTING FOUNDRY', '#241112', '#140b0e', 'rgba(255,90,31,.28)', '#3a1a16', ['#3a3236', '#4d4246', '#615356'], '#9c8783', '#2e2629', '#1e181b', 'rgba(12,8,9,.52)', '#2b0903', 'rgba(255,90,31,.72)', 'magma', '#090608'),
+  canal: B('FLOODED SLUICES', '#bedfe8', '#d9eef2', 'rgba(180,242,248,.34)', '#6e94a3', ['#c8dde1', '#dcecef', '#eef7f8'], '#ffffff', '#5b7888', '#3f5968', 'rgba(32,54,66,.36)', '#0a5e72', 'rgba(56,217,232,.56)', 'water', '#94b8c4', 1),
   ridge: B('HIGHLAND RIDGE', '#2c241b', '#14171d', 'rgba(245,184,102,.17)', '#4a3a2a', ['#b89d79', '#c8af8c', '#dac3a0'], '#edd9ba', '#8c7253', '#6b553c', 'rgba(56,42,26,.34)', '#16171d', 'rgba(148,163,184,.18)', 'void'),
   basalt: B('BASALT SPAN', '#1b202b', '#0e1015', 'rgba(239,108,60,.16)', '#2d3342', ['#4e5666', '#606a7d', '#758196'], '#99a6bd', '#3a414f', '#292e39', 'rgba(15,19,26,.48)', '#260e0a', 'rgba(234,88,12,.45)', 'magma'),
   cistern: B('SALT BASIN', '#1d292d', '#10161a', 'rgba(216,242,244,.16)', '#314247', ['#b8c6c9', '#cbd8da', '#dee9eb'], '#f3f9fa', '#839599', '#627377', 'rgba(42,60,66,.28)', '#14323b', 'rgba(103,232,249,.28)', 'water'),
@@ -37,50 +37,88 @@ function ell(ctx, x, y, rx, ry, fill, stroke = null, lw = 1.4) {
 export function renderBoardBackdrop(ctx, map, t) {
   const th = getBiomeTheme(map.biome);
   const sky = ctx.createLinearGradient(0, 0, 0, 720);
-  sky.addColorStop(0, th.skyTop); sky.addColorStop(0.6, th.skyBot); sky.addColorStop(1, '#090b0f');
+  sky.addColorStop(0, th.skyTop); sky.addColorStop(0.52, th.skyBot); sky.addColorStop(1, th.skyLow);
   ctx.fillStyle = sky; ctx.fillRect(0, 0, 1280, 720);
-  const sun = ctx.createRadialGradient(260, 140, 20, 420, 220, 640);
+  const sun = ctx.createRadialGradient(240, 110, 24, 380, 200, 680);
   sun.addColorStop(0, th.sunGlow); sun.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = sun; ctx.fillRect(0, 0, 1280, 720);
-  ctx.save(); ctx.fillStyle = th.horizon; ctx.globalAlpha = 0.28; ctx.beginPath();
-  [[0, 260], [140, 210], [240, 225], [350, 150], [480, 165], [880, 155], [1030, 195], [1160, 170], [1280, 220], [1280, 720], [0, 720]]
+  ctx.save(); ctx.fillStyle = th.horizon; ctx.globalAlpha = th.lit ? 0.36 : 0.28; ctx.beginPath();
+  [[0, 255], [90, 215], [160, 215], [210, 170], [310, 170], [360, 138], [460, 138], [520, 182], [790, 182], [860, 146], [970, 146], [1040, 186], [1160, 162], [1280, 212], [1280, 720], [0, 720]]
     .forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-  ctx.closePath(); ctx.fill(); ctx.restore();
-  ctx.fillStyle = 'rgba(255,228,180,0.16)';
+  ctx.closePath(); ctx.fill();
+  if (th.lit) {
+    const mist = ctx.createLinearGradient(0, 180, 0, 390);
+    mist.addColorStop(0, 'rgba(255,250,235,0)'); mist.addColorStop(0.5, 'rgba(255,244,218,0.42)'); mist.addColorStop(1, 'rgba(216,231,242,0)');
+    ctx.globalAlpha = 1; ctx.fillStyle = mist; ctx.fillRect(0, 180, 1280, 210);
+  }
+  ctx.restore();
+  ctx.fillStyle = th.lit ? 'rgba(255,250,220,0.45)' : 'rgba(255,228,180,0.16)';
   for (let i = 0; i < 12; i++) {
     ctx.beginPath();
-    ctx.arc(((i * 197 + t * (6 + (i % 4) * 2)) % 1260) + 10, 95 + ((i * 89 + Math.sin(t * 0.7 + i) * 14) % 520), 1.3, 0, Math.PI * 2);
+    ctx.arc(((i * 197 + t * (6 + (i % 4) * 2)) % 1260) + 10, 95 + ((i * 89 + Math.sin(t * 0.7 + i) * 14) % 520), 1.4, 0, Math.PI * 2);
     ctx.fill();
   }
 }
 
 function drawChasm(ctx, col, row, th, cam, t) {
   const hw = cam.tileW * 0.5, hh = cam.tileH * 0.5, c = gridToScreen(col, row, 0, cam), pts = tileDiamond(c.x, c.y + 11.7, hw, hh);
-  poly(ctx, pts, th.chasmTop, 'rgba(0,0,0,0.55)');
+  poly(ctx, pts, th.chasmTop, 'rgba(0,0,0,0.58)');
   if (th.chasmType === 'void') return poly(ctx, pts, th.chasmGlow);
   const p = Math.sin(t * 2.3 + col * 0.9 + row) * 0.5 + 0.5, w = th.chasmType === 'water';
-  poly(ctx, pts, w ? `rgba(34,158,188,${0.22 + p * 0.14})` : `rgba(234,88,12,${0.2 + p * 0.22})`);
-  ctx.strokeStyle = w ? `rgba(186,240,255,${0.28 + p * 0.2})` : `rgba(253,186,116,${0.42 + p * 0.25})`;
-  ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(c.x - hw * 0.4, c.y + 11); ctx.lineTo(c.x + hw * 0.3, c.y + (w ? 8.5 : 13)); ctx.stroke();
+  poly(ctx, pts, w ? `rgba(14,140,163,${0.62 + p * 0.18})` : `rgba(255,90,31,${0.48 + p * 0.28})`);
+  ctx.save();
+  ctx.strokeStyle = w ? `rgba(56,217,232,${0.75 + p * 0.22})` : `rgba(255,183,3,${0.82 + p * 0.18})`;
+  ctx.lineWidth = w ? 1.8 : 2.1;
+  ctx.beginPath(); ctx.moveTo(c.x - hw * 0.48, c.y + 11); ctx.quadraticCurveTo(c.x - 4, c.y + (w ? 7.5 : 15), c.x + hw * 0.42, c.y + (w ? 10 : 12)); ctx.stroke();
+  ctx.strokeStyle = w ? 'rgba(224,250,255,0.65)' : 'rgba(254,240,138,0.8)'; ctx.lineWidth = 1.1;
+  ctx.beginPath(); ctx.moveTo(c.x - hw * 0.22, c.y + 15); ctx.lineTo(c.x + hw * 0.2, c.y + 14); ctx.stroke();
+  ctx.restore();
 }
 
-function drawStone(ctx, map, col, row, elev, th, cam) {
+function drawCrackingLedge(ctx, sk, c, t) {
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const pulse = 0.8 + Math.sin(t * 5 + c.x * 0.05) * 0.2;
+  const crack = (pts) => {
+    ctx.strokeStyle = `rgba(255,90,31,${0.88 * pulse})`; ctx.lineWidth = 4.2;
+    ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
+    ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 1.7; ctx.stroke();
+  };
+  crack([[c.x - 18, c.y - 4], [c.x - 5, c.y + 1], [c.x + 4, c.y - 2], [c.x + 16, c.y + 5]]);
+  crack([[c.x - 5, c.y + 1], [c.x - 10, c.y + 10], [c.x - 6, c.y + Math.min(sk - 3, 24)]]);
+  crack([[c.x + 4, c.y - 2], [c.x + 12, c.y + 11], [c.x + 15, c.y + Math.min(sk - 4, 21)]]);
+  [[-11, 13], [0, 17], [12, 12], [20, 4]].forEach(([dx, dy], i) => { ctx.fillStyle = i % 2 ? '#ff5a1f' : '#fef08a'; ctx.fillRect(c.x + dx - 1.5, c.y + dy - 1.5, 3, 3); });
+  const bx = c.x + 17, by = c.y - 11;
+  ctx.fillStyle = '#111827'; ctx.strokeStyle = '#ff5a1f'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.roundRect(bx - 19, by - 7, 38, 13, 3); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#fef08a'; ctx.font = '800 8.5px "Segoe UI",system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('DROP!', bx - 3, by);
+  poly(ctx, [[bx + 12, by - 2], [bx + 16, by - 2], [bx + 14, by + 3]], '#ff5a1f');
+  ctx.restore();
+}
+
+function drawStone(ctx, map, col, row, elev, th, cam, isCracking, t) {
   const hw = cam.tileW * 0.5, hh = cam.tileH * 0.5, sk = 24 + elev * cam.elevStep, c = gridToScreen(col, row, elev, cam), top = tileDiamond(c.x, c.y, hw, hh);
   poly(ctx, [top[3], top[2], { x: top[2].x, y: top[2].y + sk }, { x: top[3].x, y: top[3].y + sk }], th.leftFace, th.mortar);
   poly(ctx, [top[2], top[1], { x: top[1].x, y: top[1].y + sk }, { x: top[2].x, y: top[2].y + sk }], th.rightFace, th.mortar);
   for (let s = 1; s <= elev; s++) {
     const sy = s * cam.elevStep;
-    ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.lineWidth = 1;
+    ctx.strokeStyle = th.lit ? 'rgba(20,30,45,0.34)' : 'rgba(0,0,0,0.32)'; ctx.lineWidth = 1.3;
     ctx.beginPath(); ctx.moveTo(top[3].x, top[3].y + sy); ctx.lineTo(top[2].x, top[2].y + sy); ctx.lineTo(top[1].x, top[1].y + sy); ctx.stroke();
   }
-  poly(ctx, top, th.topElev[Math.min(2, elev)], th.mortar);
-  if ((col + row) % 2) poly(ctx, top, 'rgba(0,0,0,0.05)');
-  ctx.save(); ctx.strokeStyle = th.topRim; ctx.globalAlpha = 0.45; ctx.lineWidth = 1.3;
-  ctx.beginPath(); ctx.moveTo(top[3].x + 2, top[3].y); ctx.lineTo(top[0].x, top[0].y + 1); ctx.lineTo(top[1].x - 2, top[1].y); ctx.stroke(); ctx.restore();
+  poly(ctx, top, th.topElev[Math.min(2, elev)], isCracking ? '#ff5a1f' : th.mortar, isCracking ? 1.8 : 1);
+  if ((col + row) % 2) poly(ctx, top, 'rgba(0,0,0,0.04)');
+  ctx.save(); ctx.strokeStyle = th.topRim; ctx.globalAlpha = elev >= 1 ? 0.85 : 0.52; ctx.lineWidth = elev >= 1 ? 1.9 : 1.3;
+  ctx.beginPath(); ctx.moveTo(top[3].x + 2, top[3].y); ctx.lineTo(top[0].x, top[0].y + 1); ctx.lineTo(top[1].x - 2, top[1].y); ctx.stroke();
+  if (elev >= 1) {
+    ctx.strokeStyle = th.lit ? 'rgba(255,255,255,0.72)' : 'rgba(255,255,255,0.28)'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(top[3].x + 2, top[3].y + 1.5); ctx.lineTo(top[2].x, top[2].y + 1.5); ctx.lineTo(top[1].x - 2, top[1].y + 1.5); ctx.stroke();
+  }
+  ctx.restore();
   if (inBounds(col - 1, row) && getElevation(map, col - 1, row) > elev)
-    poly(ctx, [top[3], top[0], { x: c.x - hw * 0.25, y: c.y - hh * 0.25 }, { x: c.x - hw * 0.5, y: c.y + hh * 0.2 }], 'rgba(6,8,12,0.28)');
+    poly(ctx, [top[3], top[0], { x: c.x - hw * 0.16, y: c.y - hh * 0.18 }, { x: c.x - hw * 0.42, y: c.y + hh * 0.28 }], 'rgba(8,14,24,0.36)');
   if (inBounds(col, row - 1) && getElevation(map, col, row - 1) > elev)
-    poly(ctx, [top[0], top[1], { x: c.x + hw * 0.5, y: c.y - hh * 0.1 }, { x: c.x, y: c.y - hh * 0.35 }], 'rgba(6,8,12,0.24)');
+    poly(ctx, [top[0], top[1], { x: c.x + hw * 0.44, y: c.y - hh * 0.04 }, { x: c.x, y: c.y - hh * 0.28 }], 'rgba(8,14,24,0.3)');
+  if (isCracking) drawCrackingLedge(ctx, sk, c, t);
 }
 
 function drawBlock(ctx, cx, cy, h, r, th, border) {
@@ -135,7 +173,7 @@ function drawProp(ctx, tr, cx, cy, th, t) {
 }
 
 export function renderDiorama(ctx, session, t, hooks = {}) {
-  const { map, units } = session, th = getBiomeTheme(map.biome);
+  const { map, units } = session, th = getBiomeTheme(map.biome), crk = hooks.crackingTiles ?? session.crackingTiles;
   renderBoardBackdrop(ctx, map, t);
   const uMap = new Map();
   for (const u of units) if (u.alive) uMap.set(`${u.col},${u.row}`, u);
@@ -146,7 +184,7 @@ export function renderDiorama(ctx, session, t, hooks = {}) {
       const elev = getElevation(map, c, r), tr = getTerrain(map, c, r);
       if (elev < 0 || tr === 'chasm') drawChasm(ctx, c, r, th, BOARD_CAMERA, t);
       else {
-        drawStone(ctx, map, c, r, elev, th, BOARD_CAMERA);
+        drawStone(ctx, map, c, r, elev, th, BOARD_CAMERA, Boolean(crk?.has(`${c},${r}`)), t);
         hooks.onTileSurface?.(c, r, elev);
         const pos = gridToScreen(c, r, elev, BOARD_CAMERA);
         if (tr !== 'stone') drawProp(ctx, tr, pos.x, pos.y, th, t);

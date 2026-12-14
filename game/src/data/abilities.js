@@ -3,11 +3,11 @@
  */
 
 export const ABILITIES = {
-  // ---- Bulwark ----
-  bash: {
-    id: 'bash',
-    name: 'Shield Bash',
-    shortName: 'BASH',
+  // ---- Rammer ----
+  iron_ram: {
+    id: 'iron_ram',
+    name: 'IRON RAM',
+    shortName: 'IRON RAM',
     kind: 'attack',
     targeting: 'enemy',
     range: 1,
@@ -19,12 +19,12 @@ export const ABILITIES = {
     pierceArmor: false,
     arcOverCover: false,
     aoeRadius: 0,
-    description: 'Shoves 1 tile (+4 wall / chasm KO)',
+    description: 'Shoves 1 tile (+4 wall, fractures ledge, chasm KO)',
   },
-  brace: {
-    id: 'brace',
-    name: 'Iron Brace',
-    shortName: 'BRACE',
+  stone_brace: {
+    id: 'stone_brace',
+    name: 'STONE BRACE',
+    shortName: 'STONE BRACE',
     kind: 'buff',
     targeting: 'self',
     range: 0,
@@ -36,14 +36,14 @@ export const ABILITIES = {
     overwatchRadius: 1,
     adjacentCoverAura: true,
     aoeRadius: 1,
-    description: '+3 Armor, cover aura & counter',
+    description: '+3 Armor, cover aura & 1-tile Overwatch',
   },
 
-  // ---- Arbalest ----
-  pierce_shot: {
-    id: 'pierce_shot',
-    name: 'Pierce Shot',
-    shortName: 'PIERCE',
+  // ---- Bolter ----
+  crane_shot: {
+    id: 'crane_shot',
+    name: 'CRANE SHOT',
+    shortName: 'CRANE SHOT',
     kind: 'attack',
     targeting: 'enemy',
     range: 5,
@@ -54,32 +54,33 @@ export const ABILITIES = {
     pierceArmor: true,
     arcOverCover: false,
     aoeRadius: 0,
-    description: 'Piercing bolt (+high ground dmg)',
+    description: 'Armor-piercing bolt (+2 Ledge Drop dmg)',
   },
   pinning_bolt: {
     id: 'pinning_bolt',
-    name: 'Pinning Bolt',
-    shortName: 'PIN',
+    name: 'PINNING BOLT',
+    shortName: 'PINNING BOLT',
     kind: 'attack',
     targeting: 'enemy',
     range: 4,
     minRange: 1,
     power: 3,
     accuracy: 90,
+    applyPinned: true,
     applyExposed: true,
     setsOverwatch: true,
     overwatchRadius: 1,
     pierceArmor: false,
     arcOverCover: false,
     aoeRadius: 0,
-    description: 'Applies EXPOSED +35% & Overwatch',
+    description: 'PINNED (0 move) + EXPOSED +35% & Overwatch',
   },
 
-  // ---- Sapper ----
-  oil_flask: {
-    id: 'oil_flask',
-    name: 'Oil Flask',
-    shortName: 'OIL',
+  // ---- Kilner ----
+  tar_flask: {
+    id: 'tar_flask',
+    name: 'TAR FLASK',
+    shortName: 'TAR FLASK',
     kind: 'hazard',
     targeting: 'tile',
     range: 4,
@@ -89,12 +90,12 @@ export const ABILITIES = {
     arcOverCover: true,
     aoeRadius: 1,
     coatsOil: true,
-    description: 'Coats 3x3 area in flammable oil',
+    description: 'Coats 3x3 zone in flammable tar slick',
   },
   cinder_bomb: {
     id: 'cinder_bomb',
-    name: 'Cinder Bomb',
-    shortName: 'CINDER',
+    name: 'CINDER BOMB',
+    shortName: 'CINDER BOMB',
     kind: 'attack',
     targeting: 'tile',
     range: 4,
@@ -104,31 +105,16 @@ export const ABILITIES = {
     arcOverCover: true,
     aoeRadius: 1,
     ignitesFire: true,
+    shattersLedge: true,
     burnDamage: 6,
-    description: 'Ignites oil & kegs in chain AoE',
+    description: 'Ignites tar & kegs, shatters Cracking Ledges',
   },
 
-  // ---- Vanguard ----
-  lunge: {
-    id: 'lunge',
-    name: 'Halberd Lunge',
-    shortName: 'LUNGE',
-    kind: 'attack',
-    targeting: 'enemy',
-    range: 2,
-    minRange: 1,
-    power: 5,
-    accuracy: 92,
-    autoFlank: true,
-    pierceArmor: false,
-    arcOverCover: false,
-    aoeRadius: 0,
-    description: '2-tile reach + flank crit',
-  },
-  hook_pull: {
-    id: 'hook_pull',
-    name: 'Winch Hook',
-    shortName: 'HOOK',
+  // ---- Wincher ----
+  winch_hook: {
+    id: 'winch_hook',
+    name: 'WINCH HOOK',
+    shortName: 'WINCH HOOK',
     kind: 'attack',
     targeting: 'enemy',
     range: 4,
@@ -140,7 +126,23 @@ export const ABILITIES = {
     pierceArmor: false,
     arcOverCover: false,
     aoeRadius: 0,
-    description: 'Pulls enemy 2 tiles into hazards',
+    description: 'Pulls target 2 tiles into ledges, tar, or chasms',
+  },
+  halberd_lunge: {
+    id: 'halberd_lunge',
+    name: 'HALBERD LUNGE',
+    shortName: 'HALBERD LUNGE',
+    kind: 'attack',
+    targeting: 'enemy',
+    range: 2,
+    minRange: 1,
+    power: 5,
+    accuracy: 92,
+    autoFlank: true,
+    pierceArmor: false,
+    arcOverCover: false,
+    aoeRadius: 0,
+    description: '2-tile reach + Pincer crit',
   },
 
   // ---- Enemy Abilities ----
@@ -175,7 +177,7 @@ export const ABILITIES = {
     aoeRadius: 1,
     ignitesFire: true,
     burnDamage: 5,
-    description: 'Arcing slag shell that splashes 3x3 and ignites oil or kegs.',
+    description: 'Arcing slag shell that splashes 3x3 and ignites tar or kegs.',
   },
   dagger_flank: {
     id: 'dagger_flank',
@@ -190,11 +192,11 @@ export const ABILITIES = {
     pierceArmor: false,
     arcOverCover: false,
     aoeRadius: 0,
-    description: 'Fast blade strike tuned for flanked targets.',
+    description: 'Fast blade strike tuned for Pincer targets.',
   },
   shield_wall: {
     id: 'shield_wall',
-    name: 'Iron Bulwark',
+    name: 'Pike Rampart',
     shortName: 'GUARD',
     kind: 'attack',
     targeting: 'enemy',

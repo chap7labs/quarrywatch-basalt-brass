@@ -9,16 +9,7 @@ import {
 import { GRID_SIZE, screenToGrid } from '../tactics/gridMath.js';
 import { tileKey } from '../tactics/pathfinding.js';
 import { BOARD_CAMERA } from '../render/boardRenderer.js';
-import { isMuted, playBash, playBolt, playExplosion, playHit, playMiss, playStep, playVictory, setMuted, unlockAudio } from '../audio/soundEngine.js';
-
-function playSfx(res, ab) {
-  if (!res) return;
-  if (!res.hit) return playMiss();
-  if (res.disp?.triggeredKeg || res.disp?.triggeredOil || (ab?.aoeRadius ?? 0) > 0) playExplosion();
-  else if (ab?.knockback || ab?.pull) playBash();
-  else if ((ab?.range ?? 1) > 2) playBolt();
-  else playHit();
-}
+import { isMuted, playSfx, playStep, playTremor, playVictory, setMuted, unlockAudio } from '../audio/soundEngine.js';
 
 export function attachControls(canvas, session, uiState) {
   const coords = (ev) => {
@@ -42,6 +33,12 @@ export function attachControls(canvas, session, uiState) {
     fn(session, arg, session.seed);
   }
 
+  function finishTurn() {
+    const n = session.vfxEvents.length;
+    endActiveUnitTurn(session);
+    if (session.vfxEvents.slice(n).some((e) => e.type === 'ledge_collapse' || e.type === 'ledge_fracture')) playTremor();
+  }
+
   function actRegion({ action, payload }) {
     if (action === 'selectAbility') {
       selectAbility(session, payload);
@@ -49,7 +46,7 @@ export function attachControls(canvas, session, uiState) {
       if (ABILITIES[payload]?.targeting === 'self' && u) hoverAt(session, u.col, u.row);
     } else if (action === 'cycle') cycleReadyUnit(session);
     else if (action === 'undo') undoMove(session);
-    else if (action === 'endTurn') endActiveUnitTurn(session);
+    else if (action === 'endTurn') finishTurn();
     else if (action === 'restart' || action === 'replay') resetMap(restartMap);
     else if (action === 'nextMap') resetMap(nextMap);
     else if (action === 'selectMap') resetMap(loadMap, payload);
@@ -109,7 +106,7 @@ export function attachControls(canvas, session, uiState) {
     const active = getActiveUnit(session);
     if (k === 'tab') { ev.preventDefault(); cycleReadyUnit(session); }
     else if (k === 'z') undoMove(session);
-    else if (k === ' ') { ev.preventDefault(); endActiveUnitTurn(session); }
+    else if (k === ' ') { ev.preventDefault(); finishTurn(); }
     else if ((k === '1' || k === '2') && active?.team === 'player') {
       const id = active.abilities[Number(k) - 1];
       if (id) selectAbility(session, id);

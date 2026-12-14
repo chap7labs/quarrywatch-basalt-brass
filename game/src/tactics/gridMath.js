@@ -152,10 +152,10 @@ export function getCoverBetween(attacker, defender, map, units = []) {
 
 export function getElevationMod(attackerElev, defenderElev) {
   if (attackerElev > defenderElev) {
-    return { hitMod: 15, dmgMod: 2, label: 'HIGH GROUND' };
+    return { hitMod: 15, dmgMod: 2, label: 'LEDGE DROP' };
   }
   if (attackerElev < defenderElev) {
-    return { hitMod: -15, dmgMod: 0, label: 'LOW GROUND' };
+    return { hitMod: -15, dmgMod: 0, label: 'LOW LEDGE' };
   }
   return { hitMod: 0, dmgMod: 0, label: null };
 }

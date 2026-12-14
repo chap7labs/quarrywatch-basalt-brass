@@ -100,3 +100,18 @@ export function playVictory() {
     tone(f, f * 1.01, 0.24, 'triangle', 0.11, idx * 0.09);
   });
 }
+
+export function playTremor() {
+  tone(90, 28, 0.34, 'sawtooth', 0.15);
+  noiseBurst(0.28, 420, 0.18);
+}
+
+export function playSfx(res, ab) {
+  if (!res) return;
+  if (!res.hit) return playMiss();
+  if (res.events?.some((e) => e.type === 'ledge_fracture' || e.type === 'ledge_collapse')) playTremor();
+  if (res.disp?.triggeredKeg || res.disp?.triggeredOil || (ab?.aoeRadius ?? 0) > 0) playExplosion();
+  else if (ab?.knockback || ab?.pull) playBash();
+  else if ((ab?.range ?? 1) > 2) playBolt();
+  else playHit();
+}

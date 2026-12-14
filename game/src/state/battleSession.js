@@ -22,109 +22,37 @@ function cloneMapState(mapTemplate) {
   };
 }
 
-function createPlayerUnit(classId, col, row, idx) {
-  const cls = PLAYER_CLASSES[classId];
+function makeUnit(id, team, spec, col, row, facing, extra) {
+  const s = spec.stats;
   return {
-    id: `p_${classId}_${idx}`,
-    team: 'player',
-    classId,
-    name: cls.name,
-    role: cls.role,
-    palette: cls.palette,
-    weapon: cls.weapon,
-    silhouette: cls.silhouette,
-    col,
-    row,
-    facing: { col: 0, row: -1 },
-    hp: cls.stats.hp,
-    maxHp: cls.stats.hp,
-    move: cls.stats.move,
-    attack: cls.stats.attack,
-    armor: cls.stats.armor,
-    init: cls.stats.init,
-    range: cls.stats.range,
-    abilities: cls.abilities.slice(),
-    alive: true,
-    hasMoved: false,
-    hasActed: false,
-    hasActedThisRound: false,
-    statuses: {
-      exposed: 0,
-      burning: 0,
-      braceArmor: 0,
-      braceAura: 0,
-      overwatch: null,
-    },
+    id, team, ...extra, name: spec.name, role: spec.role, palette: spec.palette, col, row, facing,
+    hp: s.hp, maxHp: s.hp, move: s.move, attack: s.attack, armor: s.armor, init: s.init, range: s.range,
+    abilities: spec.abilities.slice(), alive: true, hasMoved: false, hasActed: false, hasActedThisRound: false,
+    statuses: { exposed: 0, burning: 0, braceArmor: 0, braceAura: 0, pinned: 0, overwatch: null },
   };
 }
 
-function createEnemyUnit(archetypeId, col, row, idx) {
-  const arch = ENEMY_ARCHETYPES[archetypeId];
-  return {
-    id: `e_${archetypeId}_${idx}`,
-    team: 'enemy',
-    archetypeId,
-    name: arch.name,
-    role: arch.role,
-    palette: arch.palette,
-    behavior: arch.behavior,
-    col,
-    row,
-    facing: { col: 0, row: 1 },
-    hp: arch.stats.hp,
-    maxHp: arch.stats.hp,
-    move: arch.stats.move,
-    attack: arch.stats.attack,
-    armor: arch.stats.armor,
-    init: arch.stats.init,
-    range: arch.stats.range,
-    abilities: arch.abilities.slice(),
-    alive: true,
-    hasMoved: false,
-    hasActed: false,
-    hasActedThisRound: false,
-    statuses: {
-      exposed: 0,
-      burning: 0,
-      braceArmor: 0,
-      braceAura: 0,
-      overwatch: null,
-    },
-  };
-}
+const createPlayerUnit = (classId, col, row, i) => {
+  const c = PLAYER_CLASSES[classId];
+  return makeUnit(`p_${classId}_${i}`, 'player', c, col, row, { col: 0, row: -1 }, { classId, subtitle: c.subtitle ?? c.role, weapon: c.weapon, silhouette: c.silhouette });
+};
+
+const createEnemyUnit = (archetypeId, col, row, i) => {
+  const a = ENEMY_ARCHETYPES[archetypeId];
+  return makeUnit(`e_${archetypeId}_${i}`, 'enemy', a, col, row, { col: 0, row: 1 }, { archetypeId, behavior: a.behavior });
+};
 
 export function createBattleSession(mapIndex = 0, seed = 20261213) {
   const session = {
-    phase: 'PLAYING',
-    mapIndex: 0,
-    seed,
-    rng: mulberry32(seed),
-    map: null,
-    units: [],
-    turnQueue: [],
-    activeUnitId: null,
-    turn: 1,
-    selectedAbilityId: null,
-    moveRange: new Map(),
-    attackRange: [],
-    moveSnapshot: null,
-    hoverTile: null,
-    targetHighlight: null,
-    preview: null,
-    vfxEvents: [],
-    lastCallout: '',
-    lastPath: [],
-    campaignCleared: [],
-    stats: {
-      enemiesTotal: 0,
-      enemiesDefeated: 0,
-      stars: 3,
-      shotsFired: 0,
-      combosTriggered: 0,
-    },
+    phase: 'PLAYING', mapIndex: 0, seed, rng: mulberry32(seed), map: null,
+    crackingTiles: new Set(), tremorCountdown: 1, lastTremorCollapsed: [],
+    units: [], turnQueue: [], activeUnitId: null, turn: 1, selectedAbilityId: null,
+    moveRange: new Map(), attackRange: [], moveSnapshot: null, hoverTile: null, targetHighlight: null,
+    preview: null, vfxEvents: [], lastCallout: '', bannerCallout: '', bannerSub: '', shotOverlay: null,
+    lastPath: [], campaignCleared: [],
+    stats: { enemiesTotal: 0, enemiesDefeated: 0, stars: 3, shotsFired: 0, combosTriggered: 0 },
   };
-  loadMap(session, mapIndex, seed);
-  return session;
+  return loadMap(session, mapIndex, seed);
 }
 
 export function getActiveUnit(session) {
@@ -163,6 +91,9 @@ export function loadMap(session, mapIndex = 0, seed = session.seed) {
   session.seed = seed;
   session.rng = mulberry32(seed + safeIndex * 977);
   session.map = cloneMapState(template);
+  session.crackingTiles = new Set((template.crackingTiles ?? []).map(([c, r]) => `${c},${r}`));
+  session.tremorCountdown = 1;
+  session.lastTremorCollapsed = [];
   session.phase = 'PLAYING';
   session.turn = 1;
   session.moveSnapshot = null;
@@ -171,6 +102,9 @@ export function loadMap(session, mapIndex = 0, seed = session.seed) {
   session.preview = null;
   session.vfxEvents = [];
   session.lastPath = [];
+  session.bannerCallout = '';
+  session.bannerSub = '';
+  session.shotOverlay = null;
   session.lastCallout = `${template.name.toUpperCase()} · MAP ${template.index} OF ${CAMPAIGN_MAPS.length}`;
 
   const players = template.playerSpawns.map((sp, i) => createPlayerUnit(sp.classId, sp.col, sp.row, i));
@@ -283,7 +217,7 @@ export function hoverAt(session, col, row) {
     return null;
   }
 
-  session.preview = previewAttack(active, { col, row }, ability, session.map, session.units);
+  session.preview = previewAttack(active, { col, row }, ability, session.map, session.units, null, session.crackingTiles);
   return session.preview;
 }
 
@@ -311,7 +245,7 @@ export function executeAbilityAt(session, col, row) {
   session.moveSnapshot = null;
   session.vfxEvents.push(...result.events);
   session.stats.shotsFired += 1;
-  if (result.disp?.triggeredOil || result.disp?.triggeredKeg || result.disp?.chasmKo) {
+  if (result.disp?.triggeredOil || result.disp?.triggeredKeg || result.disp?.chasmKo || result.disp?.shatteredLedge) {
     session.stats.combosTriggered += 1;
   }
 
@@ -392,143 +326,109 @@ export function stepEnemyTurn(session) {
 /**
  * Configures deterministic real game states for ?shot=1..4 showcase capture and inspection.
  */
+const place = (u, col, row, fc = 0, fr = -1) => { u.col = col; u.row = row; u.facing = { col: fc, row: fr }; };
+const setTile = (s, col, row, t, e) => { s.map.terrain[row][col] = t; if (e !== undefined) s.map.elevation[row][col] = e; };
+const getGuild = (s) => ['rammer', 'bolter', 'kilner', 'wincher'].map((id) => s.units.find((u) => u.classId === id));
+
 export function loadShowcaseShot(session, shotIndex) {
   const shot = Number(shotIndex);
 
   if (shot === 1) {
-    // Map 3 (Limestone Steps), Turn 4, 4/6 enemies remaining, flanked high-ground lethal preview
     loadMap(session, 2, 1001);
     session.turn = 4;
-    const vanguard = session.units.find((u) => u.classId === 'vanguard');
-    const bulwark = session.units.find((u) => u.classId === 'bulwark');
-    const arbalest = session.units.find((u) => u.classId === 'arbalest');
-    const sapper = session.units.find((u) => u.classId === 'sapper');
-
-    vanguard.col = 1; vanguard.row = 1; vanguard.facing = { col: 1, row: 1 };
-    bulwark.col = 3; bulwark.row = 2; bulwark.facing = { col: -1, row: 0 };
-    arbalest.col = 0; arbalest.row = 2; arbalest.facing = { col: 1, row: 0 };
-    sapper.col = 4; sapper.row = 5; sapper.facing = { col: 0, row: -1 };
+    const [rammer, bolter, kilner, wincher] = getGuild(session);
+    place(wincher, 5, 4, -1, -1); place(rammer, 1, 3, 1, 0); place(bolter, 1, 5, 1, -1); place(kilner, 3, 5, 0, -1);
+    setTile(session, 5, 3, 'chasm', -1); setTile(session, 4, 3, 'oil'); setTile(session, 3, 3, 'oil'); setTile(session, 4, 2, 'keg'); setTile(session, 2, 4, 'half_cover');
+    session.crackingTiles = new Set(['4,3', '3,4', '6,2']);
+    session.tremorCountdown = 1;
 
     const enemies = session.units.filter((u) => u.team === 'enemy');
-    // 2 defeated, 4 remaining (4/6)
-    enemies[4].alive = false; enemies[4].hp = 0;
-    enemies[5].alive = false; enemies[5].hp = 0;
-
-    // Skirmisher (hp 14, armor 0) on lower tile (2,2) behind half_cover (2,1) flanked by Bulwark
-    const target = enemies.find((e) => e.archetypeId === 'skirmisher');
-    target.col = 2; target.row = 2; target.hp = 14; target.facing = { col: 1, row: 0 };
-    enemies[0].col = 5; enemies[0].row = 3; // crag_golem
-    enemies[1].col = 4; enemies[1].row = 2; // shield_warden
-    const otherSkirm = enemies.find((e) => e.archetypeId === 'skirmisher' && e.id !== target.id);
-    if (otherSkirm) { otherSkirm.col = 6; otherSkirm.row = 4; }
+    enemies.forEach((e, i) => { if (i > 1) { e.alive = false; e.hp = 0; } });
+    const warden = enemies.find((e) => e.archetypeId === 'shield_warden') ?? enemies[1];
+    place(warden, 2, 3, 1, 0); warden.hp = 20;
+    const golem = enemies.find((e) => e.id !== warden.id);
+    place(golem, 6, 2, -1, 1); golem.hp = 24;
 
     session.turnQueue = buildTurnQueue(session.units);
-    session.activeUnitId = vanguard.id;
-    session.selectedAbilityId = 'lunge';
-    syncEnemyStats(session);
-    updateUnitOverlays(session);
-    hoverAt(session, 2, 2);
-    session.lastCallout = session.preview?.calloutText ?? 'FLANK + HIGH GROUND · 92% HIT · -14 HP → KO!';
+    session.activeUnitId = wincher.id;
+    session.selectedAbilityId = 'winch_hook';
+    syncEnemyStats(session); updateUnitOverlays(session); hoverAt(session, 2, 3);
+    session.targetHighlight = { col: 2, row: 3 };
+    session.bannerCallout = 'TREMOR CHAIN ×3: WINCH → CRACKING LEDGE + KEG → CHASM KO! · 94%';
+    session.bannerSub = 'TREMOR IN 1 TURN · 3 LEDGES CRACKING · PARAPET BYPASSED · CHAIN BLAST';
+    session.lastCallout = session.bannerCallout;
+    session.shotOverlay = { chainArc: { fromCol: 5, fromRow: 4, toCol: 2, toRow: 3 }, blastCenter: { col: 4, row: 3 }, blastRadius: 1, shoveArrow: { fromCol: 2, fromRow: 3, viaCol: 4, viaRow: 3, toCol: 5, toRow: 3 }, diegeticIcons: ['winch', 'crack', 'keg', 'chasm'] };
     return session;
   }
 
   if (shot === 2) {
-    // Map 5 (Cinder Foundry), live Bash -> Oil Slick + Cinder Keg chain detonation
     loadMap(session, 4, 2002);
     session.turn = 3;
-    const bulwark = session.units.find((u) => u.classId === 'bulwark');
-    const sapper = session.units.find((u) => u.classId === 'sapper');
-    const arbalest = session.units.find((u) => u.classId === 'arbalest');
-    const vanguard = session.units.find((u) => u.classId === 'vanguard');
-
-    bulwark.col = 4; bulwark.row = 5; bulwark.facing = { col: 0, row: -1 };
-    sapper.col = 3; sapper.row = 6; sapper.facing = { col: 1, row: -1 };
-    arbalest.col = 1; arbalest.row = 7; arbalest.facing = { col: 1, row: -1 };
-    vanguard.col = 6; vanguard.row = 5; vanguard.facing = { col: -1, row: -1 };
-
-    // Sapper's oil slick covering (4,4) and (5,4) next to keg at (4,3)
-    session.map.terrain[4][4] = 'oil';
-    session.map.terrain[4][5] = 'oil';
+    const [rammer, bolter, kilner, wincher] = getGuild(session);
+    place(rammer, 4, 5, 0, -1); place(kilner, 2, 6, 1, -1); place(bolter, 1, 7, 1, -1); place(wincher, 6, 5, -1, -1);
+    setTile(session, 4, 2, 'chasm', -1); setTile(session, 5, 2, 'chasm', -1); setTile(session, 4, 3, 'oil', 0); setTile(session, 5, 3, 'keg', 0); setTile(session, 5, 4, 'oil', 0);
+    session.crackingTiles = new Set(['4,3', '5,4', '3,4']);
 
     const enemies = session.units.filter((u) => u.team === 'enemy');
+    const golem = enemies.find((e) => e.archetypeId === 'crag_golem');
     const warden = enemies.find((e) => e.archetypeId === 'shield_warden');
-    warden.col = 4; warden.row = 4; warden.hp = 20;
+    golem.col = 4; golem.row = 4; golem.hp = 24;
+    warden.col = 5; warden.row = 4; warden.hp = 20;
 
     session.turnQueue = buildTurnQueue(session.units);
-    session.activeUnitId = bulwark.id;
-    session.selectedAbilityId = 'bash';
+    session.activeUnitId = rammer.id;
+    session.selectedAbilityId = 'iron_ram';
     updateUnitOverlays(session);
-    resolveAttack(session, bulwark, { col: 4, row: 4 }, ABILITIES.bash);
+    resolveAttack(session, rammer, { col: 4, row: 4 }, ABILITIES.iron_ram);
     syncEnemyStats(session);
+    session.bannerCallout = 'LEDGES COLLAPSE! RAM +4 · KEG +8 BURN · 2 CHASM KO!';
+    session.bannerSub = 'TREMOR SHATTER · MOLTEN BASALT · CHAIN DETONATION';
+    session.lastCallout = session.bannerCallout;
+    session.shotOverlay = { blastCenter: { col: 5, row: 3 }, blastRadius: 1, shoveArrow: { fromCol: 4, fromRow: 4, viaCol: 4, viaRow: 3, toCol: 4, toRow: 2 }, diegeticIcons: ['ram', 'crack', 'keg', 'chasm'] };
     return session;
   }
 
   if (shot === 3) {
-    // Map 4 (Canal Locks), live Arbalest miss across half_cover parapet from low ground (ROLL 64 > 45%)
     let missSeed = 1;
     for (let s = 1; s < 5000; s++) {
-      const roll = Math.floor(mulberry32(s + 3 * 977)() * 100) + 1;
-      if (roll === 64) {
-        missSeed = s;
-        break;
-      }
+      if (Math.floor(mulberry32(s + 3 * 977)() * 100) + 1 === 68) { missSeed = s; break; }
     }
     loadMap(session, 3, missSeed);
     session.turn = 2;
-    const arbalest = session.units.find((u) => u.classId === 'arbalest');
-    const bulwark = session.units.find((u) => u.classId === 'bulwark');
-    const sapper = session.units.find((u) => u.classId === 'sapper');
-    const vanguard = session.units.find((u) => u.classId === 'vanguard');
-
-    arbalest.col = 1; arbalest.row = 3; arbalest.facing = { col: 1, row: -1 };
-    bulwark.col = 3; bulwark.row = 6; bulwark.facing = { col: 0, row: -1 };
-    sapper.col = 4; sapper.row = 7; sapper.facing = { col: 0, row: -1 };
-    vanguard.col = 5; vanguard.row = 6; vanguard.facing = { col: 0, row: -1 };
-
-    const enemies = session.units.filter((u) => u.team === 'enemy');
-    const warden = enemies.find((e) => e.archetypeId === 'shield_warden');
-    // Shield Warden at (3,2) elev 1 behind (2,2) half_cover parapet, facing toward Arbalest
-    warden.col = 3; warden.row = 2; warden.facing = { col: -1, row: 0 };
+    const [rammer, bolter, kilner, wincher] = getGuild(session);
+    place(bolter, 1, 3, 1, -1); place(rammer, 3, 6); place(kilner, 4, 7); place(wincher, 5, 6);
+    const warden = session.units.find((u) => u.team === 'enemy' && u.archetypeId === 'shield_warden');
+    place(warden, 3, 2, -1, 0);
 
     session.turnQueue = buildTurnQueue(session.units);
-    session.activeUnitId = arbalest.id;
-    session.selectedAbilityId = 'pierce_shot';
+    session.activeUnitId = bolter.id;
+    session.selectedAbilityId = 'crane_shot';
     updateUnitOverlays(session);
-    resolveAttack(session, arbalest, { col: 3, row: 2 }, ABILITIES.pierce_shot);
+    resolveAttack(session, bolter, { col: 3, row: 2 }, ABILITIES.crane_shot);
     session.targetHighlight = { col: 3, row: 2 };
     syncEnemyStats(session);
+    session.bannerCallout = 'MISSED! PARAPET BLOCK -35% · LOW LEDGE -15% · ROLL 68 > 45%';
+    session.bannerSub = 'BOLT DEFLECTED OFF STONE PARAPET · REPOSITION FOR LEDGE DROP';
+    session.lastCallout = session.bannerCallout;
+    session.shotOverlay = { deflectArc: { fromCol: 1, fromRow: 3, coverCol: 2, coverRow: 2, toCol: 3, toRow: 2 } };
     return session;
   }
 
   if (shot === 4) {
-    // Victory state after clearing Map 3 (Limestone Steps) on Turn 6
     loadMap(session, 2, 4004);
     session.turn = 6;
-    const bulwark = session.units.find((u) => u.classId === 'bulwark');
-    const arbalest = session.units.find((u) => u.classId === 'arbalest');
-    const sapper = session.units.find((u) => u.classId === 'sapper');
-    const vanguard = session.units.find((u) => u.classId === 'vanguard');
-
-    bulwark.col = 4; bulwark.row = 4;
-    arbalest.col = 2; arbalest.row = 3;
-    sapper.col = 5; sapper.row = 5;
-    vanguard.col = 4; vanguard.row = 2;
-
-    for (const u of session.units) {
-      if (u.team === 'enemy') {
-        u.alive = false;
-        u.hp = 0;
-      }
-    }
+    const [rammer, bolter, kilner, wincher] = getGuild(session);
+    place(rammer, 4, 4); place(bolter, 2, 3); place(kilner, 5, 5); place(wincher, 4, 2);
+    for (const u of session.units) if (u.team === 'enemy') { u.alive = false; u.hp = 0; }
     session.phase = 'VICTORY';
     session.activeUnitId = null;
     session.campaignCleared = ['windmill_ridge', 'basalt_bridge', 'limestone_steps'];
     syncEnemyStats(session);
     session.stats.stars = 3;
-    session.lastCallout = 'MAP 3 CLEARED · TURN 6 · 6/6 ENEMIES DEFEATED · ★★★';
+    session.bannerCallout = 'MAP 3 CLEARED · TURN 6 · 6/6 FOES DEFEATED · ★★★';
+    session.bannerSub = '8 QUARRY MAPS · TREMOR LEDGES · 4 GUILD CLASSES · 6 FOE TYPES';
+    session.lastCallout = session.bannerCallout;
     updateUnitOverlays(session);
-    return session;
   }
-
   return session;
 }

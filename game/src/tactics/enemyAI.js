@@ -7,15 +7,16 @@ import { getAttackableTiles, previewAttack } from './combatResolver.js';
 import { CARDINAL_DIRS, getElevation, getTerrain, inBounds, manhattan } from './gridMath.js';
 import { computeMoveRange, reconstructPath } from './pathfinding.js';
 
-function tileSafetyAndPositionScore(col, row, enemy, map, units) {
+function tileSafetyAndPositionScore(col, row, enemy, map, units, crackingTiles) {
   let score = 0;
   const elev = getElevation(map, col, row);
   const terrain = getTerrain(map, col, row);
 
   if (terrain === 'fire' || terrain === 'ember_grate') score -= 28;
   else if (terrain === 'oil') score -= 14;
+  if (crackingTiles?.has(`${col},${row}`)) score -= elev <= 0 ? 34 : 18;
 
-  // Prefer high ground (especially for artillery/ranged)
+  // Prefer elevated ledges (especially for artillery/ranged)
   score += elev * (enemy.range > 1 ? 7 : 4);
 
   // Check adjacent cover
@@ -62,7 +63,7 @@ export function chooseEnemyAction(enemy, session) {
   };
 
   for (const tile of candidates) {
-    const posScore = tileSafetyAndPositionScore(tile.col, tile.row, enemy, map, units);
+    const posScore = tileSafetyAndPositionScore(tile.col, tile.row, enemy, map, units, session.crackingTiles);
 
     // Evaluate staying/moving without attacking as fallback
     if (posScore > best.score) {
@@ -89,7 +90,7 @@ export function chooseEnemyAction(enemy, session) {
           if (!hitsPlayer) continue;
         }
 
-        const preview = previewAttack(enemy, targetPos, ability, map, units, tile);
+        const preview = previewAttack(enemy, targetPos, ability, map, units, tile, session.crackingTiles);
         let actionScore = posScore;
 
         if (preview.defender) {

@@ -30,6 +30,7 @@ export function computeMoveRange(unit, map, units = []) {
   const visited = new Map();
   const startKey = tileKey(unit.col, unit.row);
   visited.set(startKey, { col: unit.col, row: unit.row, cost: 0, parentKey: null });
+  if ((unit.statuses?.pinned ?? 0) > 0 || unit.move <= 0) return visited;
 
   const queue = [{ col: unit.col, row: unit.row, cost: 0 }];
   while (queue.length > 0) {
