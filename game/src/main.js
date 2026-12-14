@@ -10,11 +10,12 @@ import { buildOverlayContext, drawTileOverlay, renderPathAndPreviewOverlays } fr
 import { drawUnit, drawUnitPlates } from './render/unitRenderer.js';
 import { absorbSessionVfx, createVfxState, renderCalloutBanner, renderVfx, stepVfxState } from './render/vfxRenderer.js';
 import { createBattleSession, getActiveUnit, loadShowcaseShot, stepEnemyTurn } from './state/battleSession.js';
+import { mapSeed } from './tactics/rng.js';
 
 const canvas = document.getElementById('game-canvas');
 const ctx = canvas.getContext('2d');
 
-const session = createBattleSession(0, 20261213);
+const session = createBattleSession(0, mapSeed(0));
 const vfxState = createVfxState();
 const uiState = {
   isMuted: isMuted(),
@@ -30,7 +31,7 @@ if (isShowcase) {
   loadShowcaseShot(session, shotParam);
   if (shotParam === 1) {
     session.vfxEvents = [
-      { type: 'floating_text', col: 2, row: 3, text: '-18 HP · KO!', tone: 'crimson', dx: 66, dy: 22, size: 20 },
+      { type: 'floating_text', col: 2, row: 3, text: 'PREVIEW: 94% · -18 HP (KO!)', tone: 'crimson', dx: 80, dy: 14, size: 17 },
     ];
   } else if (shotParam === 2) {
     session.vfxEvents = [
@@ -47,7 +48,7 @@ if (isShowcase) {
   } else if (shotParam === 3) {
     session.vfxEvents = [
       { type: 'bolt_deflect', fromCol: 1, fromRow: 3, toCol: 3, toRow: 2, coverCol: 2, coverRow: 2 },
-      { type: 'floating_text', col: 3, row: 2, text: 'MISSED!', tone: 'crimson', pill: true, size: 22, dy: -14 },
+      { type: 'floating_text', col: 3, row: 2, text: 'SHOT MISSED!', tone: 'crimson', pill: true, size: 22, dy: -14 },
     ];
   }
   absorbSessionVfx(vfxState, session, true);

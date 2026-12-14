@@ -6,17 +6,7 @@ import { CARDINAL_DIRS, chebyshev, getElevation, getTerrain, inBounds } from './
 
 const SOLID_OBSTACLES = new Set(['half_cover', 'full_cover']);
 
-export function applyDamageToUnit(unit, amount) {
-  if (!unit.alive || amount <= 0) return 0;
-  const dealt = Math.min(unit.hp, amount);
-  unit.hp = Math.max(0, unit.hp - amount);
-  if (unit.hp === 0) {
-    unit.alive = false;
-  }
-  return dealt;
-}
-
-export function applyOilSlick(session, centerCol, centerRow, radius = 1, events = []) {
+export function applyOilSlick(session, centerCol, centerRow, radius = 1, events = [], applyDamage = null) {
   const { map } = session;
   let ignitedAt = null;
   for (let dr = -radius; dr <= radius; dr++) {
@@ -35,14 +25,14 @@ export function applyOilSlick(session, centerCol, centerRow, radius = 1, events 
     }
   }
   if (ignitedAt) {
-    igniteOilChain(session, ignitedAt.col, ignitedAt.row, 6, events);
+    igniteOilChain(session, ignitedAt.col, ignitedAt.row, 6, events, applyDamage);
   }
 }
 
 /**
  * Flood-fills connected oil slicks, active fire, and adjacent kegs/ember grates into a chain detonation.
  */
-export function igniteOilChain(session, originCol, originRow, baseBurn = 6, events = []) {
+export function igniteOilChain(session, originCol, originRow, baseBurn = 6, events = [], applyDamage = null) {
   const { map, units } = session, visited = new Set([`${originCol},${originRow}`]), ignitedTiles = [], kegTiles = [], queue = [{ col: originCol, row: originRow }];
 
   while (queue.length > 0) {
@@ -87,13 +77,13 @@ export function igniteOilChain(session, originCol, originRow, baseBurn = 6, even
   for (const [unitId, burnDmg] of unitBurnDmg.entries()) {
     const unit = units.find((u) => u.id === unitId);
     if (!unit || !unit.alive) continue;
-    applyDamageToUnit(unit, burnDmg); unit.statuses.burning = 2; maxBurnApplied = Math.max(maxBurnApplied, burnDmg);
+    applyDamage?.(unit, burnDmg); unit.statuses.burning = 2; maxBurnApplied = Math.max(maxBurnApplied, burnDmg);
     events.push({ type: 'floating_text', col: unit.col, row: unit.row, text: `-${burnDmg} BURN!`, tone: 'fire' });
   }
   return { ignitedCount: ignitedTiles.length, kegCount: kegTiles.length, maxBurnApplied, chasmKos };
 }
 
-export function checkOverwatchTriggers(session, targetUnit, col, row, events = []) {
+export function checkOverwatchTriggers(session, targetUnit, col, row, events = [], applyDamage = null) {
   if (!targetUnit.alive) return 0;
   let triggered = 0;
   for (const watcher of session.units) {
@@ -102,7 +92,7 @@ export function checkOverwatchTriggers(session, targetUnit, col, row, events = [
     if (!ow || ow.charges <= 0 || chebyshev({ col, row }, ow.center) > ow.radius) continue;
     ow.charges -= 1; triggered += 1;
     const dmg = Math.max(2, watcher.attack + 1 - Math.floor((targetUnit.armor ?? 0) * 0.5));
-    applyDamageToUnit(targetUnit, dmg);
+    applyDamage?.(targetUnit, dmg);
     events.push({ type: 'overwatch_shot', fromCol: watcher.col, fromRow: watcher.row, toCol: col, toRow: row }, { type: 'floating_text', col, row, text: `OVERWATCH -${dmg} HP!`, tone: 'cobalt' });
     if (!targetUnit.alive) break;
   }
@@ -112,7 +102,7 @@ export function checkOverwatchTriggers(session, targetUnit, col, row, events = [
 /**
  * Applies step-by-step knockback or pull displacement, resolving wall slams, chasms, kegs, and oil fire.
  */
-export function applyDisplacement(session, sourceUnit, targetUnit, dirCol, dirRow, steps, wallBonus = 4, events = []) {
+export function applyDisplacement(session, sourceUnit, targetUnit, dirCol, dirRow, steps, wallBonus = 4, events = [], applyDamage = null) {
   const { map, units } = session;
   let collisionDmg = 0, chasmKo = false, burnDmg = 0, triggeredOil = false, triggeredKeg = false, shatteredLedge = false;
   if (!targetUnit.alive || (dirCol === 0 && dirRow === 0)) return { collisionDmg, chasmKo, burnDmg, triggeredOil, triggeredKeg, shatteredLedge };
@@ -123,7 +113,7 @@ export function applyDisplacement(session, sourceUnit, targetUnit, dirCol, dirRo
   for (let s = 0; s < steps && targetUnit.alive; s++) {
     const nc = targetUnit.col + dirCol, nr = targetUnit.row + dirRow;
     if (!inBounds(nc, nr)) {
-      collisionDmg += wallBonus; applyDamageToUnit(targetUnit, wallBonus);
+      collisionDmg += wallBonus; applyDamage?.(targetUnit, wallBonus);
       events.push({ type: 'wall_slam', col: targetUnit.col, row: targetUnit.row }, { type: 'floating_text', col: targetUnit.col, row: targetUnit.row, text: `+${wallBonus} WALL SLAM`, tone: 'brass' });
       break;
     }
@@ -135,29 +125,29 @@ export function applyDisplacement(session, sourceUnit, targetUnit, dirCol, dirRo
     }
     if (nextTerrain === 'keg') {
       const impactDmg = wallBonus + 2;
-      collisionDmg += impactDmg; applyDamageToUnit(targetUnit, impactDmg); triggeredKeg = true;
+      collisionDmg += impactDmg; applyDamage?.(targetUnit, impactDmg); triggeredKeg = true;
       events.push({ type: 'wall_slam', col: nc, row: nr });
-      const chain = igniteOilChain(session, nc, nr, 8, events);
+      const chain = igniteOilChain(session, nc, nr, 8, events, applyDamage);
       triggeredOil = chain.ignitedCount > 0; burnDmg = Math.max(burnDmg, chain.maxBurnApplied);
       if (chain.chasmKos > 0 && !targetUnit.alive) chasmKo = true;
       break;
     }
     if (SOLID_OBSTACLES.has(nextTerrain) || nextElev - getElevation(map, targetUnit.col, targetUnit.row) > 1) {
       const slamDmg = wallBonus + (sourceElev > startElev ? 2 : 0);
-      collisionDmg += slamDmg; applyDamageToUnit(targetUnit, slamDmg);
+      collisionDmg += slamDmg; applyDamage?.(targetUnit, slamDmg);
       events.push({ type: 'wall_slam', col: nc, row: nr }, { type: 'floating_text', col: targetUnit.col, row: targetUnit.row, text: `+${slamDmg} COLLISION`, tone: 'brass' });
       break;
     }
     const blocker = units.find((u) => u.alive && u.id !== targetUnit.id && u.col === nc && u.row === nr);
     if (blocker) {
-      collisionDmg += wallBonus; applyDamageToUnit(targetUnit, wallBonus); applyDamageToUnit(blocker, 2);
+      collisionDmg += wallBonus; applyDamage?.(targetUnit, wallBonus); applyDamage?.(blocker, 2);
       events.push({ type: 'wall_slam', col: nc, row: nr }, { type: 'floating_text', col: targetUnit.col, row: targetUnit.row, text: `+${wallBonus} CRASH!`, tone: 'brass' });
       break;
     }
 
     targetUnit.col = nc; targetUnit.row = nr;
     events.push({ type: 'unit_slide', unitId: targetUnit.id, col: nc, row: nr });
-    checkOverwatchTriggers(session, targetUnit, nc, nr, events);
+    checkOverwatchTriggers(session, targetUnit, nc, nr, events, applyDamage);
     if (!targetUnit.alive) break;
 
     const landed = getTerrain(map, nc, nr);
@@ -168,11 +158,11 @@ export function applyDisplacement(session, sourceUnit, targetUnit, dirCol, dirRo
       return adj === 'fire' || adj === 'ember_grate' || adj === 'keg';
     });
     if ((landed === 'oil' && (targetUnit.statuses?.burning > 0 || nearHazard)) || ((landed === 'fire' || landed === 'ember_grate') && nearHazard)) {
-      const chain = igniteOilChain(session, nc, nr, 8, events);
+      const chain = igniteOilChain(session, nc, nr, 8, events, applyDamage);
       triggeredOil = chain.ignitedCount > 0; triggeredKeg = triggeredKeg || chain.kegCount > 0; burnDmg = Math.max(burnDmg, chain.maxBurnApplied);
       if (chain.chasmKos > 0) { shatteredLedge = true; if (!targetUnit.alive) chasmKo = true; }
     } else if (landed === 'fire' || landed === 'ember_grate') {
-      applyDamageToUnit(targetUnit, 6); targetUnit.statuses.burning = 2; burnDmg = Math.max(burnDmg, 6);
+      applyDamage?.(targetUnit, 6); targetUnit.statuses.burning = 2; burnDmg = Math.max(burnDmg, 6);
       events.push({ type: 'fire_burst', col: nc, row: nr }, { type: 'floating_text', col: nc, row: nr, text: '-6 BURN!', tone: 'fire' });
     }
     if (session.crackingTiles?.has(`${nc},${nr}`)) {

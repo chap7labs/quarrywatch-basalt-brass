@@ -5,10 +5,11 @@
 import { ABILITIES } from '../data/abilities.js';
 import { CAMPAIGN_MAPS } from '../data/maps.js';
 import { ENEMY_ARCHETYPES, PLAYER_CLASSES } from '../data/units.js';
-import { getAttackableTiles, mulberry32, previewAttack, resolveAttack } from '../tactics/combatResolver.js';
-import { chooseEnemyAction } from '../tactics/enemyAI.js';
+import { getAttackableTiles, previewAttack, resolveAttack } from '../tactics/combatResolver.js';
+import { chooseEnemyAction, getEnemyIntents } from '../tactics/enemyAI.js';
 import { directionStep, getTerrain } from '../tactics/gridMath.js';
 import { computeMoveRange, reconstructPath, tileKey } from '../tactics/pathfinding.js';
+import { mapSeed, mulberry32 } from '../tactics/rng.js';
 import { advanceTurn, buildTurnQueue, checkBattleOutcome, cycleReadyPlayerUnit } from '../tactics/turnQueue.js';
 
 function cloneMapState(mapTemplate) {
@@ -42,13 +43,13 @@ const createEnemyUnit = (archetypeId, col, row, i) => {
   return makeUnit(`e_${archetypeId}_${i}`, 'enemy', a, col, row, { col: 0, row: 1 }, { archetypeId, behavior: a.behavior });
 };
 
-export function createBattleSession(mapIndex = 0, seed = 20261213) {
+export function createBattleSession(mapIndex = 0, seed = mapSeed(mapIndex)) {
   const session = {
     phase: 'PLAYING', mapIndex: 0, seed, rng: mulberry32(seed), map: null,
     crackingTiles: new Set(), tremorCountdown: 1, lastTremorCollapsed: [],
     units: [], turnQueue: [], activeUnitId: null, turn: 1, selectedAbilityId: null,
     moveRange: new Map(), attackRange: [], moveSnapshot: null, hoverTile: null, targetHighlight: null,
-    preview: null, vfxEvents: [], lastCallout: '', bannerCallout: '', bannerSub: '', bannerStyle: '', shotOverlay: null,
+    preview: null, enemyIntents: [], vfxEvents: [], lastCallout: '', bannerCallout: '', bannerSub: '', bannerStyle: '', shotOverlay: null,
     lastPath: [], campaignCleared: [],
     stats: { enemiesTotal: 0, enemiesDefeated: 0, stars: 3, shotsFired: 0, combosTriggered: 0 },
   };
@@ -65,6 +66,7 @@ export function updateUnitOverlays(session) {
     session.moveRange = new Map();
     session.attackRange = [];
     session.preview = null;
+    if (session.phase !== 'PLAYING') session.enemyIntents = [];
     return;
   }
 
@@ -76,6 +78,7 @@ export function updateUnitOverlays(session) {
   session.attackRange = ability && !active.hasActed
     ? getAttackableTiles(active, ability, session.map, session.units)
     : [];
+  session.enemyIntents = getEnemyIntents(session);
 
   if (session.hoverTile) {
     hoverAt(session, session.hoverTile.col, session.hoverTile.row);
@@ -84,12 +87,13 @@ export function updateUnitOverlays(session) {
   }
 }
 
-export function loadMap(session, mapIndex = 0, seed = session.seed) {
+export function loadMap(session, mapIndex = 0, seed = null) {
   const safeIndex = Math.max(0, Math.min(CAMPAIGN_MAPS.length - 1, mapIndex));
+  const resolvedSeed = seed ?? mapSeed(safeIndex);
   const template = CAMPAIGN_MAPS[safeIndex];
   session.mapIndex = safeIndex;
-  session.seed = seed;
-  session.rng = mulberry32(seed + safeIndex * 977);
+  session.seed = resolvedSeed;
+  session.rng = mulberry32(resolvedSeed);
   session.map = cloneMapState(template);
   session.crackingTiles = new Set((template.crackingTiles ?? []).map(([c, r]) => `${c},${r}`));
   session.tremorCountdown = 1;
@@ -131,7 +135,7 @@ export function restartMap(session) {
 
 export function nextMap(session) {
   const nextIdx = (session.mapIndex + 1) % CAMPAIGN_MAPS.length;
-  return loadMap(session, nextIdx, session.seed);
+  return loadMap(session, nextIdx, mapSeed(nextIdx));
 }
 
 export function selectAbility(session, abilityId) {
@@ -231,6 +235,14 @@ function syncEnemyStats(session) {
   session.stats.stars = alivePlayers === 4 && session.turn <= 8 ? 3 : alivePlayers >= 3 ? 2 : 1;
 }
 
+function recordVictory(session) {
+  if (!session.campaignCleared.includes(session.map.id)) {
+    session.campaignCleared.push(session.map.id);
+  }
+  const starsStr = '★'.repeat(session.stats.stars);
+  session.lastCallout = `MAP ${session.map.index}/${CAMPAIGN_MAPS.length} CLEARED · TURN ${session.turn} · ${session.stats.enemiesDefeated}/${session.stats.enemiesTotal} FOES CLEARED · ${starsStr}`;
+}
+
 export function executeAbilityAt(session, col, row) {
   if (session.phase !== 'PLAYING') return null;
   const active = getActiveUnit(session);
@@ -255,13 +267,7 @@ export function executeAbilityAt(session, col, row) {
   if (outcome) {
     session.phase = outcome;
     session.activeUnitId = null;
-    if (outcome === 'VICTORY') {
-      if (!session.campaignCleared.includes(session.map.id)) {
-        session.campaignCleared.push(session.map.id);
-      }
-      const starsStr = '★'.repeat(session.stats.stars);
-      session.lastCallout = `MAP ${session.map.index} CLEARED · TURN ${session.turn} · ${session.stats.enemiesDefeated}/${session.stats.enemiesTotal} FOES CLEARED · ${starsStr}`;
-    }
+    if (outcome === 'VICTORY') recordVictory(session);
     updateUnitOverlays(session);
     return result;
   }
@@ -280,15 +286,8 @@ export function endActiveUnitTurn(session) {
 
   const outcome = advanceTurn(session);
   syncEnemyStats(session);
-  if (outcome === 'VICTORY') {
-    if (!session.campaignCleared.includes(session.map.id)) {
-      session.campaignCleared.push(session.map.id);
-    }
-    const starsStr = '★'.repeat(session.stats.stars);
-    session.lastCallout = `MAP ${session.map.index} CLEARED · TURN ${session.turn} · ${session.stats.enemiesDefeated}/${session.stats.enemiesTotal} FOES CLEARED · ${starsStr}`;
-  } else if (outcome === 'DEFEAT') {
-    session.lastCallout = `SQUAD OVERRUN ON TURN ${session.turn}`;
-  }
+  if (outcome === 'VICTORY') recordVictory(session);
+  else if (outcome === 'DEFEAT') session.lastCallout = `SQUAD OVERRUN ON TURN ${session.turn}`;
   updateUnitOverlays(session);
   return outcome;
 }
@@ -358,9 +357,10 @@ export function loadShowcaseShot(session, shotIndex) {
     session.stats.enemiesDefeated = 2;
     updateUnitOverlays(session); hoverAt(session, 2, 3);
     session.targetHighlight = { col: 2, row: 3 };
+    session.enemyIntents = getEnemyIntents(session).filter((it) => it.unitId !== warden.id).slice(0, 2);
     session.bannerStyle = 'parchment';
-    session.bannerCallout = 'HIT 94% · -18 DMG → CHASM KO! · TREMOR CHAIN ×3';
-    session.bannerSub = 'DMG: WINCH 6 + KEG 8 + LEDGE DROP 4  |  HIT: BASE 75% + LEDGE +15% + PINCER +14% - RANGE 10%';
+    session.bannerCallout = 'FORECAST: 94% HIT · -18 DMG → CHASM KO! · TREMOR CHAIN ×3';
+    session.bannerSub = 'PREVIEW: WINCH 6 + KEG 8 + DROP 4  |  HIT: BASE 75% + LEDGE +15% + PINCER +14% - RANGE 10%';
     session.lastCallout = session.bannerCallout;
     session.shotOverlay = { chainArc: { fromCol: 5, fromRow: 4, toCol: 2, toRow: 3 }, blastCenter: { col: 4, row: 3 }, blastRadius: 1, shoveArrow: { fromCol: 2, fromRow: 3, viaCol: 4, viaRow: 3, toCol: 5, toRow: 3 }, diegeticIcons: ['winch', 'crack', 'keg', 'chasm'] };
     return session;
@@ -388,6 +388,7 @@ export function loadShowcaseShot(session, shotIndex) {
     syncEnemyStats(session);
     session.stats.enemiesTotal = 6;
     session.stats.enemiesDefeated = 4;
+    session.enemyIntents = getEnemyIntents(session).slice(0, 2);
     session.bannerCallout = 'LEDGES COLLAPSE! RAM -4 · KEG -8 BURN · 2 CHASM KO!';
     session.bannerSub = 'TREMOR SHATTER · MOLTEN BASALT · CHAIN DETONATION';
     session.lastCallout = session.bannerCallout;
@@ -398,7 +399,7 @@ export function loadShowcaseShot(session, shotIndex) {
   if (shot === 3) {
     let missSeed = 1;
     for (let s = 1; s < 5000; s++) {
-      if (Math.floor(mulberry32(s + 3 * 977)() * 100) + 1 === 68) { missSeed = s; break; }
+      if (Math.floor(mulberry32(s)() * 100) + 1 === 68) { missSeed = s; break; }
     }
     loadMap(session, 3, missSeed);
     session.turn = 2;
@@ -414,9 +415,12 @@ export function loadShowcaseShot(session, shotIndex) {
     resolveAttack(session, bolter, { col: 3, row: 2 }, ABILITIES.crane_shot);
     session.targetHighlight = { col: 3, row: 2 };
     syncEnemyStats(session);
+    session.stats.enemiesDefeated = 2;
+    session.stats.enemiesTotal = 5;
+    session.enemyIntents = [];
     session.bannerStyle = 'miss_cream';
-    session.bannerCallout = 'MISSED! — PARAPET BLOCK (-35%)';
-    session.bannerSub = 'ROLL 68 > 45%  (BASE 95% - PARAPET 35% - LOW LEDGE 15%)';
+    session.bannerCallout = 'SHOT MISSED! — PARAPET BLOCK (-35%)';
+    session.bannerSub = 'WHY IT MISSED: ROLL 68 > 45% (PARAPET -35% · LOW LEDGE -15%)';
     session.lastCallout = session.bannerCallout;
     session.shotOverlay = { deflectArc: { fromCol: 1, fromRow: 3, coverCol: 2, coverRow: 2, toCol: 3, toRow: 2 } };
     return session;
@@ -433,8 +437,8 @@ export function loadShowcaseShot(session, shotIndex) {
     session.campaignCleared = ['windmill_ridge', 'basalt_bridge', 'limestone_steps'];
     syncEnemyStats(session);
     session.stats.stars = 3;
-    session.bannerCallout = 'MAP 3 CLEARED · TURN 6 · 6/6 FOES CLEARED · ★★★';
-    session.bannerSub = '8 QUARRY MAPS · TREMOR LEDGES · 4 GUILD CLASSES · 6 FOE TYPES';
+    session.bannerCallout = 'MAP 3/8 CLEARED · TURN 6 · 6/6 FOES CLEARED · ★★★';
+    session.bannerSub = '8 QUARRY MAPS · TREMOR LEDGES · 4 CLASSES · 8 SKILLS · 6 FOES';
     session.lastCallout = session.bannerCallout;
     updateUnitOverlays(session);
   }

@@ -3,18 +3,47 @@ import { getElevation, getTerrain, gridToScreen, GRID_SIZE, inBounds } from '../
 
 export const BOARD_CAMERA = { tileW: 76, tileH: 38, elevStep: 18, zoom: 1, originX: 670, originY: 196 };
 
-const B = (l, st, sb, sg, hz, te, tr, lf, rf, mt, ct, cg, cty, sl = '#090b0f', lit = 0) =>
-  ({ label: l, skyTop: st, skyBot: sb, skyLow: sl, sunGlow: sg, horizon: hz, topElev: te, topRim: tr, leftFace: lf, rightFace: rf, mortar: mt, chasmTop: ct, chasmGlow: cg, chasmType: cty, lit });
-
 export const BIOME_THEMES = {
-  limestone: B('LIMESTONE QUARRY', '#d8e7f2', '#edf2e6', 'rgba(255,236,179,.46)', '#9aaab8', ['#ebe1c5', '#f5eed8', '#fffaf0'], '#ffffff', '#687b91', '#485a6f', 'rgba(48,60,76,.38)', '#222e3c', 'rgba(255,196,112,.22)', 'void', '#c5d1d8', 1),
-  foundry: B('SMELTING FOUNDRY', '#241112', '#140b0e', 'rgba(255,90,31,.28)', '#3a1a16', ['#3a3236', '#4d4246', '#615356'], '#9c8783', '#2e2629', '#1e181b', 'rgba(12,8,9,.52)', '#2b0903', 'rgba(255,90,31,.72)', 'magma', '#090608'),
-  canal: B('FLOODED SLUICES', '#bedfe8', '#d9eef2', 'rgba(180,242,248,.34)', '#6e94a3', ['#c8dde1', '#dcecef', '#eef7f8'], '#ffffff', '#5b7888', '#3f5968', 'rgba(32,54,66,.36)', '#0a5e72', 'rgba(56,217,232,.56)', 'water', '#94b8c4', 1),
-  ridge: B('HIGHLAND RIDGE', '#2c241b', '#14171d', 'rgba(245,184,102,.17)', '#4a3a2a', ['#b89d79', '#c8af8c', '#dac3a0'], '#edd9ba', '#8c7253', '#6b553c', 'rgba(56,42,26,.34)', '#16171d', 'rgba(148,163,184,.18)', 'void'),
-  basalt: B('BASALT SPAN', '#1b202b', '#0e1015', 'rgba(239,108,60,.16)', '#2d3342', ['#4e5666', '#606a7d', '#758196'], '#99a6bd', '#3a414f', '#292e39', 'rgba(15,19,26,.48)', '#260e0a', 'rgba(234,88,12,.45)', 'magma'),
-  cistern: B('SALT BASIN', '#1d292d', '#10161a', 'rgba(216,242,244,.16)', '#314247', ['#b8c6c9', '#cbd8da', '#dee9eb'], '#f3f9fa', '#839599', '#627377', 'rgba(42,60,66,.28)', '#14323b', 'rgba(103,232,249,.28)', 'water'),
-  viaduct: B('IRON VIADUCT', '#1d2129', '#0e1116', 'rgba(212,168,79,.15)', '#2d333e', ['#616773', '#747b89', '#8a92a1'], '#aeb6c4', '#484d58', '#343841', 'rgba(18,22,28,.46)', '#12151c', 'rgba(100,116,139,.2)', 'void'),
-  keep: B('CITADEL KEEP', '#221c2a', '#0e0f15', 'rgba(234,179,8,.18)', '#352f42', ['#545061', '#686377', '#7f7891'], '#b39c64', '#3e3a48', '#2b2833', 'rgba(18,16,24,.46)', '#130e18', 'rgba(217,119,6,.34)', 'magma'),
+  limestone: {
+    label: 'LIMESTONE QUARRY', skyTop: '#d8e7f2', skyBot: '#edf2e6', skyLow: '#c5d1d8', sunGlow: 'rgba(255,236,179,.46)', horizon: '#9aaab8',
+    topElev: ['#ebe1c5', '#f5eed8', '#fffaf0'], topRim: '#ffffff', leftFace: '#687b91', rightFace: '#485a6f', mortar: 'rgba(48,60,76,.38)',
+    chasmTop: '#222e3c', chasmGlow: 'rgba(255,196,112,.22)', chasmType: 'void', lit: 1,
+  },
+  foundry: {
+    label: 'SMELTING FOUNDRY', skyTop: '#241112', skyBot: '#140b0e', skyLow: '#090608', sunGlow: 'rgba(255,90,31,.28)', horizon: '#3a1a16',
+    topElev: ['#3a3236', '#4d4246', '#615356'], topRim: '#9c8783', leftFace: '#2e2629', rightFace: '#1e181b', mortar: 'rgba(12,8,9,.52)',
+    chasmTop: '#2b0903', chasmGlow: 'rgba(255,90,31,.72)', chasmType: 'magma',
+  },
+  canal: {
+    label: 'FLOODED SLUICES', skyTop: '#bedfe8', skyBot: '#d9eef2', skyLow: '#94b8c4', sunGlow: 'rgba(180,242,248,.34)', horizon: '#6e94a3',
+    topElev: ['#c8dde1', '#dcecef', '#eef7f8'], topRim: '#ffffff', leftFace: '#5b7888', rightFace: '#3f5968', mortar: 'rgba(32,54,66,.36)',
+    chasmTop: '#0a5e72', chasmGlow: 'rgba(56,217,232,.56)', chasmType: 'water', lit: 1,
+  },
+  ridge: {
+    label: 'HIGHLAND RIDGE', skyTop: '#2c241b', skyBot: '#14171d', sunGlow: 'rgba(245,184,102,.17)', horizon: '#4a3a2a',
+    topElev: ['#b89d79', '#c8af8c', '#dac3a0'], topRim: '#edd9ba', leftFace: '#8c7253', rightFace: '#6b553c', mortar: 'rgba(56,42,26,.34)',
+    chasmTop: '#16171d', chasmGlow: 'rgba(148,163,184,.18)', chasmType: 'void',
+  },
+  basalt: {
+    label: 'BASALT SPAN', skyTop: '#1b202b', skyBot: '#0e1015', sunGlow: 'rgba(239,108,60,.16)', horizon: '#2d3342',
+    topElev: ['#4e5666', '#606a7d', '#758196'], topRim: '#99a6bd', leftFace: '#3a414f', rightFace: '#292e39', mortar: 'rgba(15,19,26,.48)',
+    chasmTop: '#260e0a', chasmGlow: 'rgba(234,88,12,.45)', chasmType: 'magma',
+  },
+  cistern: {
+    label: 'SALT BASIN', skyTop: '#1d292d', skyBot: '#10161a', sunGlow: 'rgba(216,242,244,.16)', horizon: '#314247',
+    topElev: ['#b8c6c9', '#cbd8da', '#dee9eb'], topRim: '#f3f9fa', leftFace: '#839599', rightFace: '#627377', mortar: 'rgba(42,60,66,.28)',
+    chasmTop: '#14323b', chasmGlow: 'rgba(103,232,249,.28)', chasmType: 'water',
+  },
+  viaduct: {
+    label: 'IRON VIADUCT', skyTop: '#1d2129', skyBot: '#0e1116', sunGlow: 'rgba(212,168,79,.15)', horizon: '#2d333e',
+    topElev: ['#616773', '#747b89', '#8a92a1'], topRim: '#aeb6c4', leftFace: '#484d58', rightFace: '#343841', mortar: 'rgba(18,22,28,.46)',
+    chasmTop: '#12151c', chasmGlow: 'rgba(100,116,139,.2)', chasmType: 'void',
+  },
+  keep: {
+    label: 'CITADEL KEEP', skyTop: '#221c2a', skyBot: '#0e0f15', sunGlow: 'rgba(234,179,8,.18)', horizon: '#352f42',
+    topElev: ['#545061', '#686377', '#7f7891'], topRim: '#b39c64', leftFace: '#3e3a48', rightFace: '#2b2833', mortar: 'rgba(18,16,24,.46)',
+    chasmTop: '#130e18', chasmGlow: 'rgba(217,119,6,.34)', chasmType: 'magma',
+  },
 };
 
 export const getBiomeTheme = (b) => BIOME_THEMES[b] ?? BIOME_THEMES.limestone;
@@ -37,7 +66,7 @@ function ell(ctx, x, y, rx, ry, fill, stroke = null, lw = 1.4) {
 export function renderBoardBackdrop(ctx, map, t) {
   const th = getBiomeTheme(map.biome);
   const sky = ctx.createLinearGradient(0, 0, 0, 720);
-  sky.addColorStop(0, th.skyTop); sky.addColorStop(0.52, th.skyBot); sky.addColorStop(1, th.skyLow);
+  sky.addColorStop(0, th.skyTop); sky.addColorStop(0.52, th.skyBot); sky.addColorStop(1, th.skyLow ?? '#090b0f');
   ctx.fillStyle = sky; ctx.fillRect(0, 0, 1280, 720);
   const sun = ctx.createRadialGradient(240, 110, 24, 380, 200, 680);
   sun.addColorStop(0, th.sunGlow); sun.addColorStop(1, 'rgba(0,0,0,0)');

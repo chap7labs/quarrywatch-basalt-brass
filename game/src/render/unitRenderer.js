@@ -27,34 +27,37 @@ function drawPlayer(ctx, u) {
   if (u.classId === 'rammer') {
     rr(ctx, -9, -10, 7, 10, 1, '#26303d', OUT, 1.4); rr(ctx, 2, -10, 7, 10, 1, '#26303d', OUT, 1.4);
     rr(ctx, -13, -32, 26, 23, 5, co); rr(ctx, -9, -30, 18, 15, 3, iv, null);
-    seg(ctx, 11, -16, 18, -32, br, 3); circ(ctx, 18, -34, 5, '#475569');
+    seg(ctx, 11, -16, 20, -35, OUT, 5); seg(ctx, 11, -16, 20, -35, br, 3); circ(ctx, 20, -37, 5.6, '#475569');
     circ(ctx, 0, -37, 7.5, iv);
     poly(ctx, [[-11, -40], [-7, -48], [-3, -41]], br); poly(ctx, [[11, -40], [7, -48], [3, -41]], br);
-    poly(ctx, [[-19, -32], [-3, -34], [-3, -11], [-11, -3], [-19, -11]], '#3b4252', br, 2);
-    seg(ctx, -16, -24, -6, -24, br, 1.8); circ(ctx, -11, -18, 3.4, br);
+    poly(ctx, [[-23, -34], [-3, -36], [-3, -10], [-13, -1], [-23, -10]], '#3b4252', OUT, 2.5);
+    poly(ctx, [[-21, -32], [-5, -34], [-5, -11], [-13, -3.5], [-21, -11]], null, br, 1.5);
+    seg(ctx, -20, -23, -6, -23, br, 1.9); circ(ctx, -13, -17, 3.8, br);
   } else if (u.classId === 'bolter') {
     poly(ctx, [[-11, -28], [-15, -2], [-5, -6], [11, -3], [9, -28]], co);
     rr(ctx, -8, -29, 16, 20, 4, iv); circ(ctx, 0, -36, 7.8, co);
     poly(ctx, [[-7, -40], [0, -45], [7, -40], [5, -33], [-5, -33]], '#1e3a6d');
     ctx.fillStyle = br; ctx.fillRect(-4, -37, 9, 3.5);
-    seg(ctx, -14, -22, 18, -20, '#6f4e37', 3.4);
-    ctx.strokeStyle = OUT; ctx.lineWidth = 3.8; ctx.beginPath(); ctx.moveTo(12, -33); ctx.quadraticCurveTo(23, -20, 12, -8); ctx.stroke();
-    ctx.strokeStyle = br; ctx.lineWidth = 2.2; ctx.stroke();
-    ctx.strokeStyle = iv; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(12, -32); ctx.lineTo(-2, -21); ctx.lineTo(12, -9); ctx.stroke();
+    seg(ctx, -15, -22, 21, -20, OUT, 5.2); seg(ctx, -15, -22, 21, -20, '#6f4e37', 3.2);
+    ctx.strokeStyle = OUT; ctx.lineWidth = 4.6; ctx.beginPath(); ctx.moveTo(12, -38); ctx.quadraticCurveTo(27, -21, 12, -4); ctx.stroke();
+    ctx.strokeStyle = br; ctx.lineWidth = 2.6; ctx.stroke();
+    ctx.strokeStyle = iv; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(12, -37); ctx.lineTo(-3, -21); ctx.lineTo(12, -5); ctx.stroke();
   } else if (u.classId === 'kilner') {
-    rr(ctx, -15, -35, 13, 20, 4, '#c2410c'); rr(ctx, -12, -31, 6, 9, 2, '#fbbf24', OUT, 1.2);
+    rr(ctx, -17, -42, 14, 25, 4, '#c2410c'); rr(ctx, -14, -46, 8, 5, 2, '#ea580c', OUT, 1.6);
+    rr(ctx, -14, -36, 7, 11, 2, '#fbbf24', OUT, 1.3);
     rr(ctx, -8, -28, 18, 23, 4, co); ctx.fillStyle = iv; ctx.fillRect(-5, -26, 12, 11);
     circ(ctx, 1, -35, 7.5, '#475569'); circ(ctx, 4, -35, 2.8, '#fde047', OUT, 1.1);
     circ(ctx, -10, -10, 4.8, '#0f172a', '#38bdf8', 1.4);
-    seg(ctx, 4, -14, 17, -32, '#334155', 5); seg(ctx, 14, -35, 20, -29, '#ea580c', 2.4);
+    seg(ctx, 4, -14, 18, -34, OUT, 7); seg(ctx, 4, -14, 18, -34, '#334155', 4.6); seg(ctx, 14, -37, 21, -30, '#ea580c', 2.6);
   } else {
     poly(ctx, [[-7, -29], [-17, -6], [-5, -9]], co); rr(ctx, -8, -31, 16, 22, 4, iv);
     ctx.fillStyle = co; ctx.fillRect(-8, -22, 16, 7); circ(ctx, 0, -37, 7.2, iv);
     poly(ctx, [[-4, -42], [5, -51], [7, -40]], br);
     circ(ctx, -10, -21, 5.2, br); circ(ctx, -10, -21, 2, '#1e293b', null);
-    seg(ctx, -4, -5, 15, -54, '#78563a', 2.6);
-    poly(ctx, [[13, -49], [23, -57], [19, -42], [10, -43]], '#e2e8f0', OUT, 1.4);
-    ctx.strokeStyle = br; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(17, -43, 4.5, -0.3, 2.2); ctx.stroke();
+    seg(ctx, -4, -5, 18, -62, OUT, 4.6); seg(ctx, -4, -5, 18, -62, '#78563a', 2.6);
+    poly(ctx, [[15, -55], [27, -64], [22, -47], [12, -48]], '#e2e8f0', OUT, 1.8);
+    seg(ctx, 7, -23, 25, -38, OUT, 4.6); seg(ctx, 7, -23, 25, -38, br, 2.6);
+    poly(ctx, [[22, -42], [29, -42], [27, -33], [22, -37]], br, OUT, 1.6);
   }
 }
 

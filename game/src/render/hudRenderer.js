@@ -80,16 +80,20 @@ function renderBottom(ctx, s, reg) {
 
   u.abilities.forEach((id, i) => {
     const ab = ABILITIES[id]; if (!ab) return;
-    const x = 320 + i * 294, y = 634, sel = s.selectedAbilityId === id;
+    const x = 320 + i * 294, y = 631, sel = s.selectedAbilityId === id, exec = sel && ab.kind === 'attack';
     const dmg = ab.kind === 'attack' ? (ab.damage ?? ((ab.power ?? 0) + (ab.aoeRadius > 0 ? Math.floor((u.attack ?? 0) * 0.5) : (u.attack ?? 0)))) : 0;
     const dmgTag = dmg > 0 ? `DMG ${dmg}${id === 'winch_hook' ? ' (+8 KEG)' : ''} · ` : '';
     const rngTag = ab.aoeRadius > 0 ? `RNG ${ab.range} · 3x3` : ab.range === 0 ? 'SELF · AURA' : `RNG ${ab.range}`;
-    panel(ctx, x, y, 286, 62, sel ? 'rgba(212,168,79,0.22)' : BG, sel ? '#eab308' : '#3b4252', 6, sel ? 2 : 1.2);
-    txt(ctx, `[${i + 1}]`, x + 10, y + 20, `800 12px ${M}`, sel ? '#fde047' : '#94a3b8');
-    txt(ctx, ab.name.toUpperCase(), x + 36, y + 20, `800 13px ${F}`, '#f8fafc');
-    txt(ctx, `${dmgTag}${rngTag}`, x + 276, y + 20, `700 10.5px ${M}`, '#fbbf24', 'right');
-    wrapTxt(ctx, ab.description, x + 12, y + 44, 264, 11, `600 10.5px ${F}`, '#cbd5e1');
-    reg.push({ x, y, w: 286, h: 62, action: 'selectAbility', payload: id });
+    panel(ctx, x, y, 286, 68, sel ? 'rgba(212,168,79,0.22)' : BG, sel ? '#eab308' : '#3b4252', 6, sel ? 2 : 1.2);
+    txt(ctx, `[${i + 1}]`, x + 10, y + 15, `800 12px ${M}`, sel ? '#fde047' : '#94a3b8');
+    txt(ctx, ab.name.toUpperCase(), x + 36, y + 15, `800 13px ${F}`, '#f8fafc');
+    txt(ctx, `${dmgTag}${rngTag}`, x + 276, y + 15, `700 10.5px ${M}`, '#fbbf24', 'right');
+    wrapTxt(ctx, ab.description, x + 12, y + 34, 264, 11, `600 10px ${F}`, '#cbd5e1');
+    if (exec) {
+      panel(ctx, x + 12, y + 48, 262, 16, '#eab308', '#111827', 4, 1.2);
+      txt(ctx, '[CLICK / ENTER] EXECUTE', x + 143, y + 56.5, `800 10px ${M}`, '#0f172a', 'center');
+    }
+    reg.push({ x, y, w: 286, h: 68, action: 'selectAbility', payload: id });
   });
 
   [['[TAB] NEXT', 'cycle', 908, 104, !u.hasMoved && !u.hasActed, 0], ['[Z] UNDO', 'undo', 1020, 94, Boolean(s.moveSnapshot) && !u.hasActed, 0], ['[SPACE] END TURN', 'endTurn', 1122, 132, 1, 1]].forEach(([l, a, x, w, on, p]) => {
@@ -114,10 +118,17 @@ function renderDrawer(ctx, s, reg) {
 function renderDebrief(ctx, s, reg) {
   ctx.fillStyle = 'rgba(8,10,15,0.84)'; ctx.fillRect(0, 0, 1280, 720);
   panel(ctx, 84, 34, 1112, 652, 'rgba(13,17,24,0.97)', '#d4a84f', 10, 2.2);
-  panel(ctx, 250, 52, 780, 34, 'rgba(26,33,46,0.95)', '#eab308', 6, 1.5);
-  txt(ctx, '8 QUARRY MAPS · TREMOR LEDGES · 4 GUILD CLASSES · 6 FOE TYPES', 640, 69, `800 15px ${F}`, '#fef08a', 'center');
-  const v = s.phase === 'VICTORY';
-  txt(ctx, s.bannerCallout || s.lastCallout || (v ? 'VICTORY!' : 'DEFEAT'), 640, 118, `800 28px ${F}`, v ? '#fde047' : '#f87171', 'center');
+  panel(ctx, 148, 44, 984, 42, '#0f172a', '#fde047', 7, 2);
+  const scopeTxt = s.bannerSub || '8 QUARRY MAPS · TREMOR LEDGES · 4 CLASSES · 8 SKILLS · 6 FOES';
+  txt(ctx, scopeTxt, 640, 65.5, `800 18.5px ${F}`, '#fef08a', 'center');
+  const v = s.phase === 'VICTORY', title = s.bannerCallout || s.lastCallout || (v ? 'VICTORY!' : 'DEFEAT');
+  ctx.save();
+  let tSz = 34;
+  for (; tSz >= 26; tSz -= 2) { ctx.font = `800 ${tSz}px ${F}`; if (ctx.measureText(title).width <= 1040) break; }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  ctx.lineWidth = 6; ctx.strokeStyle = '#090b10'; ctx.strokeText(title, 640, 118);
+  ctx.fillStyle = v ? '#fde047' : '#f87171'; ctx.fillText(title, 640, 118);
+  ctx.restore();
   txt(ctx, '8-MAP QUARRY CAMPAIGN', 114, 156, `800 13px ${F}`, '#cbd5e1');
 
   CAMPAIGN_MAPS.forEach((m, i) => {

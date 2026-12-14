@@ -3,7 +3,8 @@
  */
 
 import { getTerrain } from './gridMath.js';
-import { applyDamageToUnit, resolveQuarryTremor } from './comboEngine.js';
+import { applyDamageToUnit } from './combatResolver.js';
+import { resolveQuarryTremor } from './comboEngine.js';
 
 export function buildTurnQueue(units) {
   return units

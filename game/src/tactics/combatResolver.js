@@ -14,17 +14,15 @@ import {
   isFlanked,
   manhattan,
 } from './gridMath.js';
-import { applyDamageToUnit, applyDisplacement, applyOilSlick, igniteOilChain, shatterCrackingLedge } from './comboEngine.js';
+import { applyDisplacement, applyOilSlick, igniteOilChain, shatterCrackingLedge } from './comboEngine.js';
+import { mapSeed, mulberry32 } from './rng.js';
 
-export function mulberry32(seed) {
-  let a = seed >>> 0;
-  return function rng() {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+export function applyDamageToUnit(unit, amount) {
+  if (!unit.alive || amount <= 0) return 0;
+  const dealt = Math.min(unit.hp, amount);
+  unit.hp = Math.max(0, unit.hp - amount);
+  if (unit.hp === 0) unit.alive = false;
+  return dealt;
 }
 
 export function getEffectiveArmor(unit) {
@@ -191,13 +189,14 @@ export function resolveAttack(session, attacker, targetPos, ability) {
   // Hazard abilities (Tar Flask)
   if (ability.kind === 'hazard') {
     events.push({ type: 'projectile_arc', fromCol: attacker.col, fromRow: attacker.row, toCol: targetPos.col, toRow: targetPos.row, kind: 'oil' });
-    applyOilSlick(session, targetPos.col, targetPos.row, ability.aoeRadius ?? 1, events);
+    applyOilSlick(session, targetPos.col, targetPos.row, ability.aoeRadius ?? 1, events, applyDamageToUnit);
     const calloutText = `${ability.shortName} · 3x3 TAR SLICK COATED`;
     session.lastCallout = calloutText;
     return { hit: true, roll: 0, preview, events, calloutText };
   }
 
-  const roll = preview.hitChance >= 100 ? 1 : Math.floor(session.rng() * 100) + 1;
+  const rng = session.rng ?? mulberry32(mapSeed(session.mapIndex ?? 0));
+  const roll = preview.hitChance >= 100 ? 1 : Math.floor(rng() * 100) + 1;
   if (roll > preview.hitChance) {
     const mods = preview.modifiers.filter((m) => m.includes('PARAPET') || m.includes('LOW LEDGE'));
     const calloutText = `MISSED! ${mods.length ? `${mods.join(' · ')} · ` : ''}ROLL ${roll} > ${preview.hitChance}%`;
@@ -228,7 +227,7 @@ export function resolveAttack(session, attacker, targetPos, ability) {
       }
     }
     if (ability.ignitesFire) {
-      const ig = igniteOilChain(session, targetPos.col, targetPos.row, ability.burnDamage ?? 6, events);
+      const ig = igniteOilChain(session, targetPos.col, targetPos.row, ability.burnDamage ?? 6, events, applyDamageToUnit);
       chain = { ...ig, chasmKos: chain.chasmKos + (ig.chasmKos ?? 0) };
     }
     const calloutText = chain.ignitedCount > 0 || chain.kegCount > 0
@@ -253,7 +252,7 @@ export function resolveAttack(session, attacker, targetPos, ability) {
   let disp = { collisionDmg: 0, chasmKo: false, burnDmg: 0, triggeredOil: false, triggeredKeg: false, shatteredLedge: false };
   if (defender.alive && (ability.knockback || ability.pull)) {
     const dir = ability.knockback ? directionStep(attacker, defender) : directionStep(defender, attacker);
-    disp = applyDisplacement(session, attacker, defender, dir.col, dir.row, ability.knockback ?? ability.pull ?? 1, ability.wallBonus ?? 4, events);
+    disp = applyDisplacement(session, attacker, defender, dir.col, dir.row, ability.knockback ?? ability.pull ?? 1, ability.wallBonus ?? 4, events, applyDamageToUnit);
   }
 
   let calloutText = preview.calloutText;

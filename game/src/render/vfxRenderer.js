@@ -77,18 +77,67 @@ function renderShotOverlay(ctx, s, tSec) {
   if (ov.deflectArc) drawDeflect(ctx, map, ov.deflectArc);
 }
 
+function renderEnemyIntents(ctx, s, tSec) {
+  const intents = s.enemyIntents;
+  if (s.phase !== 'PLAYING' || !intents?.length) return;
+  const { map, units } = s;
+  const uPos = units.filter((u) => u.alive).map((u) => tc(map, u.col, u.row, -20));
+  const pTgt = s.targetHighlight ?? s.hoverTile;
+  const pPos = pTgt ? tc(map, pTgt.col, pTgt.row, -54) : null;
+  const placed = [];
+
+  for (const it of intents) {
+    if (!units.some((u) => u.id === it.unitId && u.alive)) continue;
+    const p1 = tc(map, it.fromCol, it.fromRow, -20), p2 = tc(map, it.targetCol, it.targetRow, -18);
+    const dx = p2.x - p1.x, dy = p2.y - p1.y, len = Math.hypot(dx, dy);
+    if (len > 12) {
+      const ex = p2.x - (dx / len) * 16, ey = p2.y - (dy / len) * 16;
+      ctx.save(); ctx.lineCap = 'round'; ctx.setLineDash([6, 4]); ctx.lineDashOffset = -tSec * 14;
+      for (const [col, lw] of [['#111827', 4.6], ['#ef4444', 2.4]]) {
+        ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(ex, ey); ctx.stroke();
+      }
+      ctx.setLineDash([]); ctx.translate(ex, ey); ctx.rotate(Math.atan2(dy, dx));
+      ctx.fillStyle = '#ef4444'; ctx.strokeStyle = '#111827'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(7, 0); ctx.lineTo(-7, -5.5); ctx.lineTo(-4, 0); ctx.lineTo(-7, 5.5); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+    const label = it.label || 'INTENT: SLAM';
+    ctx.save(); ctx.font = `800 9.5px ${FNT}`;
+    const bw = Math.round(ctx.measureText(label).width + 16), bh = 17;
+    let best = { x: p1.x + 54, y: p1.y - 42, pen: 1e9 };
+    for (const [ox, oy] of [[54, -42], [-54, -42], [58, -12], [-58, -12], [0, -78]]) {
+      const cx = p1.x + ox, cy = p1.y + oy;
+      let pen = (cx - bw * 0.5 < 218 || cx + bw * 0.5 > 1266 || cy - 9 < 58 || cy + 9 > 616) ? 100 : 0;
+      for (const up of uPos) if (Math.abs(cx - up.x) < bw * 0.5 + 16 && Math.abs(cy - (up.y - 12)) < 24) pen += 40;
+      if (pPos && Math.abs(cx - pPos.x) < bw * 0.5 + 78 && Math.abs(cy - pPos.y) < 26) pen += 80;
+      for (const pl of placed) if (Math.abs(cx - pl.x) < (bw + pl.w) * 0.5 + 6 && Math.abs(cy - pl.y) < 20) pen += 50;
+      if (pen < best.pen) best = { x: cx, y: cy, pen };
+    }
+    placed.push({ x: best.x, y: best.y, w: bw });
+    ctx.fillStyle = 'rgba(17,24,39,0.95)'; ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 1.7;
+    ctx.beginPath(); ctx.roundRect(best.x - bw * 0.5, best.y - bh * 0.5, bw, bh, 4); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fecaca'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(label, best.x, best.y + 0.5);
+    ctx.restore();
+  }
+}
+
 export function renderVfx(ctx, s, vs, tSec) {
   const { map } = s;
   renderShotOverlay(ctx, s, tSec);
-  if (s.phase === 'PLAYING' && s.preview && s.hoverTile && !s.shotOverlay) {
+  renderEnemyIntents(ctx, s, tSec);
+  if (s.phase === 'PLAYING' && s.preview && s.hoverTile) {
     const u = s.units.find((x) => x.id === s.activeUnitId && x.alive);
     if (u) {
       const p1 = tc(map, u.col, u.row, -22), p2 = tc(map, s.hoverTile.col, s.hoverTile.row, -20), col = s.preview.isLethal ? '#ef4444' : '#f97316', r = s.preview.isLethal ? 24 : 20;
-      arc(ctx, p1, p2, 30, col, 3.2, 1);
-      arc(ctx, p1, p2, 30, '#fbbf24', 1.4, 1);
-      ctx.save(); ctx.translate(p2.x, p2.y); ctx.rotate(tSec * 0.9); ctx.strokeStyle = col; ctx.lineWidth = 2.4;
-      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 1.8;
+      if (!s.shotOverlay?.chainArc) {
+        arc(ctx, p1, p2, 30, col, 3.2, 1);
+        arc(ctx, p1, p2, 30, '#fbbf24', 1.4, 1);
+      }
+      ctx.save(); ctx.translate(p2.x, p2.y); ctx.rotate(tSec * 0.9);
+      ctx.strokeStyle = '#111827'; ctx.lineWidth = 4.2; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = col; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 1.9;
       for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2; ctx.beginPath(); ctx.moveTo(Math.cos(a) * (r - 6), Math.sin(a) * (r - 6)); ctx.lineTo(Math.cos(a) * (r + 6), Math.sin(a) * (r + 6)); ctx.stroke(); }
       ctx.restore();
     }

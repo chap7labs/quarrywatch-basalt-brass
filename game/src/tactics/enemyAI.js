@@ -4,8 +4,20 @@
 
 import { ABILITIES } from '../data/abilities.js';
 import { getAttackableTiles, previewAttack } from './combatResolver.js';
-import { CARDINAL_DIRS, getElevation, getTerrain, inBounds, manhattan } from './gridMath.js';
+import { CARDINAL_DIRS, chebyshev, directionStep, getElevation, getTerrain, inBounds, manhattan } from './gridMath.js';
 import { computeMoveRange, reconstructPath } from './pathfinding.js';
+
+function shoveHazardScore(origin, target, map, crackingTiles) {
+  const dir = directionStep(origin, target);
+  const nc = target.col + dir.col, nr = target.row + dir.row;
+  if (!inBounds(nc, nr)) return 0;
+  const nt = getTerrain(map, nc, nr);
+  let pts = crackingTiles?.has(`${nc},${nr}`) ? (getElevation(map, nc, nr) <= 0 ? 40 : 24) : 0;
+  if (nt === 'chasm') pts += 42;
+  else if (nt === 'fire' || nt === 'ember_grate') pts += 26;
+  else if (nt === 'oil') pts += 20;
+  return pts;
+}
 
 function tileSafetyAndPositionScore(col, row, enemy, map, units, crackingTiles) {
   let score = 0;
@@ -82,13 +94,8 @@ export function chooseEnemyAction(enemy, session) {
       const targets = getAttackableTiles(enemy, ability, map, units, tile);
 
       for (const targetPos of targets) {
-        // For AoE mortar abilities, only consider tiles near at least one player unit
-        if (ability.targeting === 'tile') {
-          const hitsPlayer = units.some(
-            (u) => u.alive && u.team === 'player' && Math.max(Math.abs(u.col - targetPos.col), Math.abs(u.row - targetPos.row)) <= (ability.aoeRadius ?? 1),
-          );
-          if (!hitsPlayer) continue;
-        }
+        const rA = ability.aoeRadius ?? 1;
+        if (ability.targeting === 'tile' && !units.some((u) => u.alive && u.team === 'player' && chebyshev(u, targetPos) <= rA)) continue;
 
         const preview = previewAttack(enemy, targetPos, ability, map, units, tile, session.crackingTiles);
         let actionScore = posScore;
@@ -98,17 +105,21 @@ export function chooseEnemyAction(enemy, session) {
           if (preview.isLethal) actionScore += 55;
           if (preview.isFlank) actionScore += 9;
           if (preview.isHighGround) actionScore += 7;
-          if (preview.knockbackPreview?.type === 'chasm') actionScore += 45;
+          const kb = preview.knockbackPreview?.type;
+          actionScore += kb === 'chasm' ? 48 : kb === 'keg' ? 34 : kb === 'wall' ? 14 : 0;
+          const cp = preview.comboPreview;
+          actionScore += cp === 'TREMOR CHASM KO!' ? 45 : cp === 'LEDGE FRACTURE' ? 24 : cp === 'HAZARD IGNITE' ? 22 : 0;
+          if (ability.knockback) actionScore += shoveHazardScore(tile, preview.defender, map, session.crackingTiles);
           if (ability.applyExposed) actionScore += 10;
         } else if (ability.targeting === 'tile') {
-          const playersInBlast = units.filter(
-            (u) => u.alive && u.team === 'player' && Math.max(Math.abs(u.col - targetPos.col), Math.abs(u.row - targetPos.row)) <= (ability.aoeRadius ?? 1),
-          ).length;
-          const alliesInBlast = units.filter(
-            (u) => u.alive && u.team === 'enemy' && Math.max(Math.abs(u.col - targetPos.col), Math.abs(u.row - targetPos.row)) <= (ability.aoeRadius ?? 1),
-          ).length;
-          actionScore += playersInBlast * 22 - alliesInBlast * 16;
-          if (preview.comboPreview) actionScore += 14;
+          const playersInBlast = units.filter((u) => u.alive && u.team === 'player' && chebyshev(u, targetPos) <= rA);
+          const alliesInBlast = units.filter((u) => u.alive && u.team === 'enemy' && chebyshev(u, targetPos) <= rA).length;
+          actionScore += playersInBlast.length * 22 - alliesInBlast * 16 + (preview.comboPreview ? 14 : 0);
+          for (const p of playersInBlast) {
+            const pt = getTerrain(map, p.col, p.row);
+            if (pt === 'oil' || pt === 'fire' || session.crackingTiles?.has(`${p.col},${p.row}`)) actionScore += 14;
+            if (ability.knockback) actionScore += shoveHazardScore(targetPos, p, map, session.crackingTiles) * 0.6;
+          }
         }
 
         if (actionScore > best.score) {
@@ -125,4 +136,38 @@ export function chooseEnemyAction(enemy, session) {
   }
 
   return best;
+}
+
+function formatIntentLabel(ability, preview) {
+  if (!ability) return 'INTENT: STRIKE';
+  if (ability.id === 'lob_cinder') return 'INTENT: MORTAR';
+  if (ability.id === 'slam') return preview?.knockbackPreview || preview?.comboPreview ? 'INTENT: SHOVE' : 'INTENT: SLAM';
+  if (ability.knockback) return 'INTENT: SHOVE';
+  if (ability.id === 'dagger_flank') return 'INTENT: RIPOSTE';
+  return `INTENT: ${ability.shortName || 'STRIKE'}`;
+}
+
+/**
+ * Returns structured enemy intent telegraphs for live UI and showcase states.
+ */
+export function getEnemyIntents(session) {
+  if (!session || session.phase !== 'PLAYING') return [];
+  const { map, units } = session;
+  const intents = [];
+  for (const enemy of units) {
+    if (!enemy.alive || enemy.team !== 'enemy' || enemy.hasActedThisRound) continue;
+    const plan = chooseEnemyAction(enemy, session);
+    if (!plan.abilityId || !plan.targetPos) continue;
+    const ability = ABILITIES[plan.abilityId];
+    const preview = previewAttack(enemy, plan.targetPos, ability, map, units, plan.moveTo, session.crackingTiles);
+    intents.push({
+      unitId: enemy.id,
+      fromCol: enemy.col,
+      fromRow: enemy.row,
+      targetCol: plan.targetPos.col,
+      targetRow: plan.targetPos.row,
+      label: formatIntentLabel(ability, preview),
+    });
+  }
+  return intents;
 }
